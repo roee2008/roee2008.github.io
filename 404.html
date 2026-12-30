@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FRC Vision Scout</title>
+<link rel="icon" href="/img/landing/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" title="FRC Vision Scout: what this site is"><img src="/img/landing/mark.svg" alt="" width="30" height="30"><span>FRC <span class="brand-x">Vision </span>Scout</span></a>
+  <nav class="tabs" aria-label="Site">
+    <a href="/events" data-nav="events">Events</a>
+    <a href="/teams" data-nav="teams">Teams</a>
+  </nav>
+  <div class="search" role="search">
+    <input type="search" id="q" placeholder="Team or event" aria-label="Search for a team number or name, or an event" autocomplete="off" spellcheck="false" aria-expanded="false" aria-controls="qList">
+    <ul class="q-list hidden" id="qList"></ul>
+  </div>
+  <a class="icon-btn" id="ghBtn" href="/data" title="Get the data and the code" aria-label="Get the data and the code"><img src="/img/landing/github.svg" alt="" width="20" height="20"></a>
+</header>
+
+<main>
+  <div class="loading" id="loading">Loading…</div>
+  <div class="error hidden" id="error"></div>
+
+  <!-- ===================================================== Events /events (js/events.js EventsView) -->
+  <section id="view-events" class="view hidden">
+    <div class="page-head"><h1>2026 season</h1></div>
+    <div id="eventsBody"></div>
+  </section>
+
+  <!-- ===================================================== event page /event/<event>[/tab] (js/pages.js EventView) -->
+  <section id="view-event" class="view hidden"></section>
+
+  <!-- ===================================================== the processing queue /queue (js/queuepage.js) -->
+  <section id="view-queue" class="view hidden"></section>
+
+  <!-- ===================================================== an address with nothing behind it (js/missing.js) -->
+  <section id="view-missing" class="view hidden"></section>
+
+  <!-- ===================================================== Teams /teams (js/teamlist.js TeamListView) -->
+  <section id="view-teamlist" class="view hidden"></section>
+
+  <!-- ===================================================== Compare /compare[/<red teams>[/<blue teams>]] (js/comparepage.js) -->
+  <section id="view-compare" class="view hidden"></section>
+
+  <!-- ===================================================== Training data: robot photos /training[/<event>] (js/training.js; footer link only) -->
+  <section id="view-training" class="view hidden"></section>
+
+  <!-- ===================================================== Data /data (js/datapage.js) -->
+  <section id="view-data" class="view hidden"></section>
+
+  <!-- ===================================================== team page header: name, links, tabs (js/teampage.js teamHeader) -->
+  <div id="teamHead" class="hidden"></div>
+  <!-- team page /team/<team>[/auto|matches] (js/teampage.js) -->
+  <section id="view-team" class="view hidden"></section>
+
+  <!-- ===================================================== match page header: breadcrumb, previous / next, score, tabs -->
+  <div id="matchHead" class="hidden"></div>
+
+  <!-- ===================================================== playback -->
+  <section id="view-play" class="view hidden">
+    <div class="play-grid">
+      <div class="video-col">
+        <div class="player-pin">
+          <div class="video-wrap novideo" id="videoWrap">
+            <div class="yt-box hidden" id="ytBox"></div>
+            <video id="video" class="hidden" preload="auto" playsinline muted disablepictureinpicture></video>
+            <canvas id="overlay" class="hidden" aria-label="Robot overlay on the video"></canvas>
+          </div>
+          <!-- live score strip: red score, clock, period, blue score; HUB marks the alliance whose hub is counting (js/playback.js) -->
+          <div class="live-strip" id="liveStrip" role="group" aria-label="Score now"></div>
+        </div>
+        <div class="transport" id="transport" role="group" aria-label="Playback controls">
+            <div class="tgroup" id="tSteps">
+              <button class="tbtn t-more" id="prevBtn" type="button" title="Previous phase or shift start (PgUp)" aria-label="Previous phase or shift">⏮</button>
+              <button class="tbtn" id="back5Btn" type="button" title="5 s back (J)">−5s</button>
+              <button class="tbtn t-more" id="backBtn" type="button" title="Back one frame (← or ,)" aria-label="Back one frame">⟨</button>
+              <button class="tbtn play" id="playBtn" type="button" title="Play / pause (Space or K)" aria-label="Play">▶</button>
+              <button class="tbtn t-more" id="fwdBtn" type="button" title="Forward one frame (→ or .)" aria-label="Forward one frame">⟩</button>
+              <button class="tbtn" id="fwd5Btn" type="button" title="5 s forward (L)">+5s</button>
+              <button class="tbtn t-more" id="nextBtn" type="button" title="Next phase or shift start (PgDn)" aria-label="Next phase or shift">⏭</button>
+            </div>
+            <label class="sel small" title="Playback speed ([ and ])"><span class="sp-w">Speed</span> <select id="speedSel"></select></label>
+            <button class="tbtn text sound" id="muteBtn" type="button" title="Sound (M)" aria-label="Sound"></button>
+            <!-- phones only: shows the step buttons (.t-more) that have no room in the one-row bar -->
+            <button class="tbtn t-dots" id="moreBtn" type="button" title="More buttons" aria-label="More step buttons" aria-expanded="false" aria-controls="tSteps">⋯</button>
+          </div>
+        <div class="video-msg hidden" id="videoMsg" role="status"></div>
+        <div class="vcontrols hidden" id="vControls">
+          <div class="seg src-seg hidden" id="srcSeg" role="group" aria-label="Video source"></div>
+          <button class="chip" id="overlayBtn" type="button" title="Draw the robots on the video (local file only; O)">Overlay on video</button>
+          <button class="tbtn text" id="cropBtn" type="button" title="Field camera only / full frame (V; local file only)">Full frame</button>
+        </div>
+      </div>
+      <div class="side-col">
+        <div class="map-wrap" id="mapWrap"><canvas id="map" aria-label="Top-down field map: tap a robot to select it"></canvas></div>
+        <div class="map-tools" id="mapTools"><div class="toggles small-toggles" id="layerToggles" aria-label="Map layers"></div><div class="map-key" id="mapKey"></div></div>
+        <div class="robot-pick" id="robotPick" role="group" aria-label="Select a robot"></div>
+        <!-- key to the name labels (matches exported with the name certainty only; js/playback.js nameKeyHtml) -->
+        <div class="name-key-wrap hidden" id="nameKey"></div>
+        <div class="detail hidden" id="robotDetail"></div>
+      </div>
+    </div>
+    <div class="timeline-wrap" id="timelineWrap">
+      <canvas id="timeline" aria-label="Match timeline: tap, click or drag sideways to seek; tap a lane's left edge to select that robot"></canvas>
+      <div class="tip hidden" id="tlTip"></div>
+      <p class="tl-key"><span class="un">Gap: out of view</span></p>
+    </div>
+    <div id="playOfficial"></div>
+  </section>
+
+  <!-- ===================================================== robots (one match) -->
+  <section id="view-robots" class="view hidden">
+    <p class="ec-src"><span>From our video tracking. Numbers for one robot are estimates. <a href="/data#before-you-use-it">How good are they?</a></span></p>
+    <div id="robotsCompare"></div>
+    <p class="note small" id="robotsCamera"></p>
+    <p class="note small" id="robotsNote"></p>
+    <div id="robotsCount"></div>
+    <div id="robotsMaps"></div>
+    <div id="robotOne"></div>
+    <details class="more"><summary><h2>All numbers</h2></summary><div id="robotsTables"></div></details>
+  </section>
+
+  <!-- ===================================================== autonomous routines -->
+  <section id="view-auto" class="view hidden">
+
+    <div id="autoMatch">
+      <div class="auto-grid">
+        <div class="auto-video-col">
+          <div class="player-pin">
+            <div class="video-wrap novideo" id="aVideoWrap">
+              <div class="yt-box hidden" id="aYtBox"></div>
+              <video id="aVideo" class="hidden" preload="auto" playsinline muted disablepictureinpicture></video>
+              <canvas id="aOverlay" class="hidden" aria-label="Robot overlay on the auto video"></canvas>
+            </div>
+          </div>
+          <div class="transport" id="aTransport" role="group" aria-label="Auto playback controls">
+              <div class="tgroup" id="aTSteps">
+                <button class="tbtn t-more" id="aPrevBtn" type="button" title="Previous 5 s mark (PgUp)" aria-label="Previous 5 second mark">⏮</button>
+                <button class="tbtn" id="aBack1Btn" type="button" title="1 s back (Shift+←)">−1s</button>
+                <button class="tbtn t-more" id="aBackBtn" type="button" title="Back one frame (← or ,)" aria-label="Back one frame">⟨</button>
+                <button class="tbtn play" id="aPlayBtn" type="button" title="Play / pause (Space or K)" aria-label="Play">▶</button>
+                <button class="tbtn t-more" id="aFwdBtn" type="button" title="Forward one frame (→ or .)" aria-label="Forward one frame">⟩</button>
+                <button class="tbtn" id="aFwd1Btn" type="button" title="1 s forward (Shift+→)">+1s</button>
+                <button class="tbtn t-more" id="aNextBtn" type="button" title="Next 5 s mark (PgDn)" aria-label="Next 5 second mark">⏭</button>
+              </div>
+              <div class="time"><span class="dim">auto</span> <span id="aTNow">0.0 s</span><span class="dim"> / <span id="aTEnd">20.0 s</span></span></div>
+              <label class="sel small" title="Playback speed ([ and ])"><span class="sp-w">Speed</span> <select id="aSpeedSel"></select></label>
+              <button class="chip" id="aLoopBtn" type="button" title="Loop the auto period" aria-pressed="false">Loop</button>
+              <button class="tbtn text sound" id="aMuteBtn" type="button" title="Sound (M)" aria-label="Sound"></button>
+              <button class="tbtn t-dots" id="aMoreBtn" type="button" title="More buttons" aria-label="More step buttons" aria-expanded="false" aria-controls="aTSteps">⋯</button>
+            </div>
+          <div class="video-msg hidden" id="aVideoMsg" role="status"></div>
+          <div class="vcontrols hidden" id="aVControls">
+            <div class="seg src-seg hidden" id="aSrcSeg" role="group" aria-label="Video source"></div>
+            <button class="chip" id="aOverlayBtn" type="button" title="Draw the robots on the video (local file only; O)">Overlay on video</button>
+            <button class="tbtn text" id="aCropBtn" type="button" title="Field camera only / full frame (V; local file only)">Full frame</button>
+          </div>
+        </div>
+        <div class="auto-map-col">
+          <div class="map-wrap" id="aMapWrap"><canvas id="aMap" aria-label="Auto paths on the field: tap a robot to select it"></canvas></div>
+          <p class="auto-times" id="aTimes" role="status"></p>
+          <div class="map-tools" id="aMapTools"><div class="toggles small-toggles" id="aLayerToggles" aria-label="Map layers"></div><div class="map-key" id="aMapKey"></div></div>
+          <div class="robot-pick" id="aRobotPick" role="group" aria-label="Select a robot"></div>
+        </div>
+      </div>
+      <div class="timeline-wrap" id="aScrubWrap">
+        <canvas id="aScrub" aria-label="Auto timeline: tap, click or drag sideways to seek"></canvas>
+        <div class="tip hidden" id="aTip"></div>
+        <p class="tl-key"><span class="un">Gap: out of view</span></p>
+      </div>
+      <h2 class="a-h">Each robot's auto</h2>
+      <p class="note" id="autoNote"></p>
+      <div class="auto-cards" id="aCards"></div>
+      <p class="tp-key"><span class="st">Start</span><span>Path</span></p>
+      <p class="note small">In the pictures each robot's own wall is on the left, whichever alliance it was on.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <a href="/data">Data and code</a>
+  <a href="/queue">Processing queue</a>
+  <a href="/training">Robot photos</a>
+  <span>Official results: <a href="https://www.thebluealliance.com/" target="_blank" rel="noopener">The Blue Alliance</a></span>
+  <span>Not affiliated with FIRST</span>
+</footer>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
