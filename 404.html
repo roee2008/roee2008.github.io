@@ -96,6 +96,17 @@
         </div>
       </div>
       <div class="side-col">
+        <!-- the field: 3D replay (default; js/field3d.js, js/replay3d/) or the 2D map (#map); the choice stays in this browser -->
+        <div class="field-head" id="fieldHead">
+          <div class="seg field-seg" id="fieldSeg" role="group" aria-label="Field view"><span class="seg-lab">Field</span><button type="button" data-fv="3d" aria-pressed="false" title="3D view: robots at their tracked positions; the fuel is simulated">3D</button><button type="button" data-fv="2d" aria-pressed="false" title="Top-down 2D map">2D</button></div>
+          <select class="field-cam hidden" id="fieldCam" aria-label="Camera view" title="Camera view of the 3D field"></select>
+          <button type="button" class="tbtn field-labels hidden" id="fieldLabels" aria-pressed="true" aria-label="Team numbers above the robots" title="Team numbers above the robots">#</button>
+          <span class="field-note" id="fieldNote" role="status"></span>
+        </div>
+        <div class="field3d hidden" id="field3d">
+          <div class="field3d-root" id="field3dRoot"></div>
+          <div class="field3d-loading hidden" id="field3dLoading" role="status">Loading the 3D view…</div>
+        </div>
         <div class="map-wrap" id="mapWrap"><canvas id="map" aria-label="Top-down field map: tap a robot to select it"></canvas></div>
         <div class="map-tools" id="mapTools"><div class="toggles small-toggles" id="layerToggles" aria-label="Map layers"></div><div class="map-key" id="mapKey"></div></div>
         <div class="robot-pick" id="robotPick" role="group" aria-label="Select a robot"></div>
@@ -107,7 +118,7 @@
     <div class="timeline-wrap" id="timelineWrap">
       <canvas id="timeline" aria-label="Match timeline: tap, click or drag sideways to seek; tap a lane's left edge to select that robot"></canvas>
       <div class="tip hidden" id="tlTip"></div>
-      <p class="tl-key"><span class="un">Gap: out of view</span></p>
+      <p class="tl-key"><span class="sc">Scoring</span><span class="ps">Passing</span><span class="un">Gap: out of view</span></p>
     </div>
     <div id="playOfficial"></div>
   </section>
@@ -161,6 +172,17 @@
           </div>
         </div>
         <div class="auto-map-col">
+          <!-- the field: 2D map (default here; #aMap) or the 3D replay (js/field3d.js, js/replay3d/); the choice stays in this browser -->
+          <div class="field-head" id="aFieldHead">
+            <div class="seg field-seg" id="aFieldSeg" role="group" aria-label="Field view"><span class="seg-lab">Field</span><button type="button" data-fv="3d" aria-pressed="false" title="3D view: robots at their tracked positions; the fuel is simulated">3D</button><button type="button" data-fv="2d" aria-pressed="false" title="Top-down 2D map of the auto paths">2D</button></div>
+            <select class="field-cam hidden" id="aFieldCam" aria-label="Camera view" title="Camera view of the 3D field"></select>
+            <button type="button" class="tbtn field-labels hidden" id="aFieldLabels" aria-pressed="true" aria-label="Team numbers above the robots" title="Team numbers above the robots">#</button>
+            <span class="field-note" id="aFieldNote" role="status"></span>
+          </div>
+          <div class="field3d hidden" id="aField3d">
+            <div class="field3d-root" id="aField3dRoot"></div>
+            <div class="field3d-loading hidden" id="aField3dLoading" role="status">Loading the 3D view…</div>
+          </div>
           <div class="map-wrap" id="aMapWrap"><canvas id="aMap" aria-label="Auto paths on the field: tap a robot to select it"></canvas></div>
           <p class="auto-times" id="aTimes" role="status"></p>
           <div class="map-tools" id="aMapTools"><div class="toggles small-toggles" id="aLayerToggles" aria-label="Map layers"></div><div class="map-key" id="aMapKey"></div></div>
@@ -170,13 +192,13 @@
       <div class="timeline-wrap" id="aScrubWrap">
         <canvas id="aScrub" aria-label="Auto timeline: tap, click or drag sideways to seek"></canvas>
         <div class="tip hidden" id="aTip"></div>
-        <p class="tl-key"><span class="un">Gap: out of view</span></p>
+        <p class="tl-key"><span class="sc">Scoring</span><span class="ps">Passing</span><span class="un">Gap: out of view</span></p>
       </div>
       <h2 class="a-h">Each robot's auto</h2>
       <p class="note" id="autoNote"></p>
       <div class="auto-cards" id="aCards"></div>
-      <p class="tp-key"><span class="st">Start</span><span>Path</span></p>
-      <p class="note small">In the pictures each robot's own wall is on the left, whichever alliance it was on.</p>
+      <p class="tp-key"><span class="st">Start</span><span class="sc">Scoring</span><span class="ps">Passing</span><span>Path</span></p>
+      <p class="note small">The bar is the robot's fuel in auto, the thin line how far off that estimate could be. In the pictures its own wall is on the left, whichever alliance it was on.</p>
     </div>
   </section>
 </main>

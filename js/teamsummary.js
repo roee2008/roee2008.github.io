@@ -15,11 +15,11 @@ const n0 = (v) => (v < 10 ? v.toFixed(1).replace(/\.0$/, "") : String(Math.round
 export const FEW = 8; // fewer tracked matches than this: the summary starts with that
 export function seasonWords(team, s, list, def, typical, got = null, usual = null, played = null) {
   const at = (k) => list.find((m) => m.k === k), above = (m) => (m && m.of >= 20 ? (m.of - m.rank) / m.of : null); // the share of teams it is better than
-  const out = [], d = above(at("dist_m")), T = `<b>${esc(team)}</b>`;
+  const out = [], f = above(at("fuel")), T = `<b>${esc(team)}</b>`;
   const few = played && played.n > 0 && played.n < FEW, missed = (played && played.missed) || 0;
   if (few) out.push(`<b>Only ${played.n} ${played.n === 1 ? "match" : "matches"}.</b>${missed >= 2 ? ` It did not play in ${missed} others.` : ""} These numbers can still move a lot.`);
-  if (fin(s.dist_m)) {
-    out.push(`${T} drives about ${jump("tpMatch", `${n0(toFt(s.dist_m))} ft a match`, "dist_m")}${d !== null && d >= 0.1 ? `, further than ${jump("tpAgainst", `${Math.floor(d * 100)}% of the teams`)} here` : ""}.`);
+  if (fin(s.fuel)) {
+    out.push(`${T} scores about ${jump("tpMatch", `${n0(s.fuel)} fuel a match`, "fuel")}${f !== null && f >= 0.1 ? `, more than ${jump("tpAgainst", `${Math.floor(f * 100)}% of the teams`)} here` : ""}${fin(s.auto) && s.auto >= 1 ? `, with ${jump("tpMatch", `${n0(s.auto)} of it in auto`, "auto")}` : ""}.`);
   }
   if (!few && missed >= 2) out.push(`It did not play in ${missed} other matches.`);
   if (fin(s.z_own)) {

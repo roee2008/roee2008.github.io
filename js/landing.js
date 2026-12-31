@@ -142,11 +142,16 @@ async function startClip() {
     trail.setAttribute("points", pts);
   }
 
-  // the table: the line of this moment is marked; while the clip plays, a line appears when its moment arrives.
+  // the table: the line of this moment is marked; while the clip plays, a line appears when its moment arrives and
+  // counts what the red alliance adds on the score bar until the next line. When nothing plays, all five lines stay as written.
   function drawTable(f) {
     const k = Math.min(rows.length - 1, Math.floor(f / STEP));
     rows.forEach((r, i) => {
       r.tr.classList.toggle("later", i > k); r.tr.classList.toggle("now", i === k);
+      const n = clip.red_fuel[!isLive ? r.to : between(f, r.from, r.to)] - clip.red_fuel[r.from];
+      if (n === r.shown) return;
+      r.shown = n;
+      r.n.textContent = `+${n}`;
     });
   }
 
@@ -169,12 +174,46 @@ async function startClip() {
     ro.observe(stage); ro.observe(plan);
   }
 
-  // 3D replay disconnected: the broadcast clip repeats cleanly on its own
+  // the other half: the same ten seconds in 3D, as long as the video. `sim` is there once it is loaded and its balls are worked out; until then the video repeats
+  let phase = "clip", sim = null, asked3d = false;
+  const running = () => wanted && inView && !document.hidden;
   const say = (what) => { for (const e of document.querySelectorAll("#what [data-what]")) { const on = e.dataset.what === what; e.classList.toggle("on", on); e.setAttribute("aria-hidden", String(!on)); } };
   say("clip");
+  async function load3d() {
+    if (asked3d || calm || !$("sim")) return;
+    asked3d = true;
+    try {
+      const [{ openSim }, index] = await Promise.all([import("./homesim.js"), indexed]), l = index.events[clip.match.split("_")[0]].list, m = (await getJson(dataUrl(l.file, l.version))).matches.find((q) => q.id === clip.match), t = index.team_types;
+      const s = await openSim($("sim"), { match: clip.match, version: m && m.exported_at, teamTypes: t && t.file ? dataUrl(t.file, t.version) : null,
+        first: clip.start_frame, last: clip.start_frame + N - 1, follow: FOLLOW });
+      s.at(0, view);
+      await s.ready;
+      sim = s; video.loop = false;
+    } catch (e) { console.info("homepage: the video alone:", e.message); }
+  }
+  function play3d() {
+    phase = "sim"; say("sim"); stage.classList.add("in3d");
+    let t = 0, last = performance.now();
+    const step = (now) => {
+      if (phase !== "sim") return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (running()) t += dt;
+      const f = Math.min(N - 1, t * FPS);
+      sim.at(f, view);
+      draw(Math.floor(f));
+      const failed = sim.lost();
+      if (t < N / FPS && !failed) { requestAnimationFrame(step); return; }
+      if (failed) { sim.close(); sim = null; video.loop = true; }
+      phase = "clip"; video.currentTime = 0; say("clip"); stage.classList.remove("in3d"); apply();
+    };
+    requestAnimationFrame(step); sync();
+  }
+  video.addEventListener("ended", () => { if (sim && !sim.lost()) play3d(); else { video.currentTime = 0; apply(); } });
+  video.addEventListener("playing", () => setTimeout(load3d, 600), { once: true });
 
   // the frame on screen, straight from the player where it says so
-  const show = (f) => { started = true; setLive(true); draw(between(f % N, 0, N - 1) | 0); };
+  const show = (f) => { if (phase === "sim") return; started = true; setLive(true); draw(between(f % N, 0, N - 1) | 0); };
   if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) {
     const onFrame = (now, meta) => { show(Math.round(meta.mediaTime * FPS)); video.requestVideoFrameCallback(onFrame); };
     video.requestVideoFrameCallback(onFrame);
@@ -184,12 +223,13 @@ async function startClip() {
   }
 
   const sync = () => {
-    const paused = video.paused;
+    const paused = phase === "sim" ? !running() : video.paused;
     btn.classList.toggle("paused", paused);
     btn.setAttribute("aria-label", paused ? "Play the ten seconds" : "Pause");
     btnText.textContent = paused && !started ? "Play" : "";
   };
   const apply = () => {
+    if (phase === "sim") { sync(); return; } // its own clock looks at `wanted` and `inView`
     if (wanted && inView) {
       load();
       if (!video.src) return; // still on its way: load() comes back here
@@ -218,7 +258,7 @@ async function startClip() {
   }
   btn.hidden = false; btn.classList.toggle("paused", !wanted);
   if (calm) sync();
-  btn.addEventListener("click", () => { wanted = video.paused; inView = true; apply(); });
+  btn.addEventListener("click", () => { wanted = phase === "sim" ? !running() : video.paused; inView = true; apply(); });
   if ("IntersectionObserver" in window) {
     new IntersectionObserver((es) => { inView = es[es.length - 1].isIntersecting; apply(); }, { threshold: 0.2 }).observe(stage);
   } else { inView = true; apply(); }

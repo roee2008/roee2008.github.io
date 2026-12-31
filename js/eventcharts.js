@@ -127,11 +127,14 @@ export function bindBracket(root) {
 
 // ------------------------------------------------------------------ scouting: each robot's matches
 export const METRICS = [
-  { id: "dist_m", label: "Distance", unit: "ft", conv: toFt, note: "Feet driven in a match." },
-  { id: "spd_p95", label: "Top speed", unit: "ft/s", conv: toFt, note: "Speed it stayed under for 95% of the match." },
+  { id: "fuel", label: "Fuel", unit: "fuel", note: "Fuel scored in a match." },
+  { id: "auto", label: "Auto", unit: "fuel", note: "Fuel scored in auto." },
+  { id: "att", label: "Attempts", unit: "attempts", note: "Fuel sent at the hub in a match, in or not. Matches in which it was not counted, or too little was seen, are left out." },
+  { id: "pass_own", label: "Passes", unit: "passes", plain: true, note: `Fuel sent towards its own zone. ${PASS_NOTE}` },
   { id: "def_s", label: "Defence", unit: "seconds", note: "Close defence: seconds within 5 ft of an opponent on their side of the field. Blocking in the neutral zone is not counted." },
   { id: "defd_s", label: "Defended", unit: "seconds", note: "Seconds it was defended: in its own zone with an opponent within 5 ft. Blocking in the neutral zone is not counted." },
-  { id: "dead_s", label: "Stopped", unit: "seconds", note: "Seconds standing still." },
+  { id: "dist_m", label: "Distance", unit: "ft", conv: toFt, note: "Feet driven in a match." },
+  { id: "dead_s", label: "Stopped", unit: "seconds", note: "Seconds standing still for no visible reason." },
 ];
 // team -> its tracked matches in order: [{id, label, playoff, <metric>: value or null}]; no-shows and doubtful slots left out
 export function teamGames(rows, figs) {
@@ -248,15 +251,15 @@ export function trendsHtml(T) {
   return `<div class="ec-trends">${[["Scoring more", T.up], ["Scoring less", T.down]].filter(([, l]) => l.length).map(([h, l]) => `<div><h3>${h}</h3><div class="ec-rows">${l.map(row).join("")}</div></div>`).join("")}</div>`;
 }
 
-// ------------------------------------------------------------------ ratings: official rank beside the rating (only teams with tracked game data)
-// kind: "xP" when Match 13 xP is present, "EPA" when Statbotics has the event, else "OPR" (The Blue Alliance); null when none
+// ------------------------------------------------------------------ ratings: official rank beside the rating
+// kind: "xP" when Match 13 xP is present, "EPA" when Statbotics has the event, else "OPR" (The Blue Alliance); null when neither has it
 export function ratings(season, ek) {
   const ev = TBA.events[ek] || {}, rk = (ev.rankings && ev.rankings.teams) || {}, co = ev.coprs || {};
   const m13 = !!(season && season.statbotics && season.statbotics.source === "match13.com");
-  const teams = Object.keys((season && season.teams) || {}).filter((t) => ((season.teams[t].events || {})[ek] || {}).n > 0);
-  const list = teams.map((team) => {
+  const teams = new Set([...Object.keys(rk), ...Object.keys(co), ...Object.keys(season.teams).filter((t) => season.teams[t].events[ek])]);
+  const list = [...teams].map((team) => {
     const sb = ((season.teams[team] || { events: {} }).events[ek] || {}).sb || {}, c = co[team] || {}, r = rk[team];
-    return { team, rank: r ? r.rank : null, rec: r ? `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}` : "", rp: r && r.sort && fin(r.sort[0]) ? r.sort[0] : null, epa: fin(sb.epa) ? sb.epa : null, epaAuto: fin(sb.auto) ? sb.auto : null, opr: fin(c.points) ? c.points : null, oprAuto: null };
+    return { team, rank: r ? r.rank : null, rec: r ? `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}` : "", rp: r && r.sort && fin(r.sort[0]) ? r.sort[0] : null, epa: fin(sb.epa) ? sb.epa : null, epaAuto: fin(sb.auto) ? sb.auto : null, opr: fin(c.points) ? c.points : null, oprAuto: fin(c.fuel_auto) ? c.fuel_auto : null };
   });
   const kind = list.some((t) => t.epa !== null) ? (m13 ? "xP" : "EPA") : list.some((t) => t.opr !== null) ? "OPR" : null, k = kind === "EPA" || kind === "xP" ? "epa" : "opr";
   for (const t of list) { t.val = kind ? t[k] : null; t.auto = kind ? t[`${k}Auto`] : null; }
@@ -286,6 +289,7 @@ export function agreement(season, ek, R) {
 }
 export function agreementHtml(pts, kind) {
   if (pts.length < 5) return "";
+  const lab = kind === "EPA" ? "EPA" : "OPR";
   const W = 360, H = 300, L = 34, B = 34, top = niceMax(Math.max(...pts.flatMap((p) => [p.x, p.y]))), X = (v) => L + (v / top) * (W - L - 12), Y = (v) => H - B - (v / top) * (H - B - 10);
   // names: the highest first, then those furthest from the line; one that would cover another name or a dot is left out
   const boxes = pts.map((p) => [X(p.x) - 4, Y(p.y) - 4, X(p.x) + 4, Y(p.y) + 4]), off = [...pts].sort((a, b) => Math.abs(b.y - b.x) - Math.abs(a.y - a.x));
@@ -298,9 +302,9 @@ export function agreementHtml(pts, kind) {
     names += `<text x="${at[0].toFixed(1)}" y="${at[1].toFixed(1)}">${esc(p.team)}</text>`;
   }
   const ticks = [0, top / 2, top];
-  return `<svg class="ec-agree" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each team's fuel per match, our estimate from video against the ${kind} for fuel. Most teams lie near the line where the two are equal.">
+  return `<svg class="ec-agree" viewBox="0 0 ${W} ${H}" role="img" aria-label="Each team's fuel per match, our estimate from video against the ${lab} for fuel. Most teams lie near the line where the two are equal.">
     ${ticks.map((v) => `<path class="gr" d="M${X(v).toFixed(1)} ${Y(0)}V${Y(top)}M${X(0)} ${Y(v).toFixed(1)}H${X(top)}"/><text class="tk" x="${X(v).toFixed(1)}" y="${H - B + 14}" text-anchor="middle">${v}</text>${v ? `<text class="tk" x="${L - 5}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>` : ""}`).join("")}
     <path class="eq" d="M${X(0)} ${Y(0)}L${X(top)} ${Y(top)}"/>
-    <text class="tk rt" x="${X(top)}" y="${H - 4}" text-anchor="end">${kind} for fuel</text><text class="tk sc" x="${L + 5}" y="20">Our estimate</text>
-    ${pts.map((p) => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3.6"><title>${esc(p.team)}: ours ${Math.round(p.y)}, ${kind} ${Math.round(p.x)}</title></circle>`).join("")}${names}</svg>`;
+    <text class="tk rt" x="${X(top)}" y="${H - 4}" text-anchor="end">${lab} for fuel</text><text class="tk sc" x="${L + 5}" y="20">Our estimate</text>
+    ${pts.map((p) => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3.6"><title>${esc(p.team)}: ours ${Math.round(p.y)}, ${lab} ${Math.round(p.x)}</title></circle>`).join("")}${names}</svg>`;
 }

@@ -104,9 +104,9 @@ export class Player {
     if (gen !== this.gen) return;
     this.avail.local = okLocal;
     this.problem.local = okLocal ? "" : url ? "the local file is not available here (it is served only by dashboard/server.py)" : "no local video file";
-    // automatic choice, no user switch: YouTube when the match has a video there, else the local file when this server
-    // has it, else the virtual clock (any source remembered by an older version of the page is ignored)
-    const mode = yid ? "youtube" : okLocal ? "local" : "virtual";
+    // Prefer the local video file when dashboard/server.py has it (unlocks local overlays and offline playback),
+    // else fall back to YouTube, else the virtual clock.
+    const mode = okLocal ? "local" : yid ? "youtube" : "virtual";
     await this.setMode(mode, { auto: true });
   }
 

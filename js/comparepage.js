@@ -54,7 +54,8 @@ export function teamFacts(app, team, season, figs) {
 const share = (c) => (c.n ? c.d / c.n : null), avg = (k) => (f) => (f.s && fin(f.s[k]) ? +f.s[k] : null), pct = (v) => `${Math.round(v * 100)}%`;
 // v: a team's number, or null when it is not known; say: how it is written; under: a smaller line below it. The three zones share one scale. best: false = no "most" in yellow
 const ROWS = [
-  { id: "dist", name: "Distance a match, ft", v: (f) => { const v = avg("dist_m")(f); return v === null ? null : toFt(v); }, say: (v) => num(v) },
+  { id: "fuel", name: "Fuel a match", v: avg("fuel"), say: (v) => num(v), range: (f) => (fin(f.s.fuel_lo) && fin(f.s.fuel_hi) ? [+f.s.fuel_lo, +f.s.fuel_hi] : null) },
+  { id: "auto", name: "Fuel in auto", v: avg("auto"), say: (v) => num(v) },
   { id: "speed", name: "Top speed, ft/s", v: (f) => { const v = avg("spd_p95")(f); return v === null ? null : toFt(v); }, say: (v) => v.toFixed(1) },
   { id: "def", name: "Matches it played defence in", v: (f) => share(f.def), say: (v, f) => String(f.def.d), under: (f) => `of ${f.def.n}` },
   { id: "got", name: "Matches it was defended in", v: (f) => share(f.got), say: (v, f) => String(f.got.d), under: (f) => `of ${f.got.n}` },
@@ -105,16 +106,16 @@ export class CompareView {
     if (this.eye) this.eye.disconnect();
     const S = this.sides = sidesOf(red, blue, (t) => Object.hasOwn(app.index.teams, t)), teams = [...S.red, ...S.blue], sideOf = (t) => (!S.blue.length || !S.red.length ? "" : S.red.includes(t) ? "red" : "blue");
     this.icons = icons;
-    const facts = teams.map((t) => teamFacts(app, t, season, figs));
+    const facts = teams.map((t) => teamFacts(app, t, season, figs)), sums = Object.fromEntries(SIDES.map(([a]) => [a, sideFuel(facts.filter((f) => S[a].includes(f.team)))]));
     const left = leftOut(S), few = teams.length > 1 ? fewWords(facts) : "", n = teams.length;
     document.title = `${n > 1 ? `Compare ${S.red.length && S.blue.length ? `${listOf(S.red)} against ${listOf(S.blue)}` : listOf(teams)}` : "Compare teams"} · FRC Vision Scout`;
     el.innerHTML = `<div class="page-head"><h1>Compare teams</h1></div>
       <p class="ec-src"><span>From our video tracking. ${ESTIMATES}</span></p>
-      <div class="cp-sides">${SIDES.map(([a, name]) => this.sideHtml(a, name)).join("")}</div>
+      <div class="cp-sides">${SIDES.map(([a, name]) => this.sideHtml(a, name, sums[a])).join("")}</div>
       <p class="sr" role="status" id="cpSaid"></p>
       ${left ? `<p class="cp-say">${esc(left)}</p>` : ""}
       ${n > 1 ? `${few ? `<p class="cp-say"><b>${esc(few)}</b></p>` : ""}
-      <p class="note small">Averages over each team's season. Yellow is the highest of a row.</p>
+      <p class="note small">Averages over each team's season. Yellow is the highest of a row. The thin line on a fuel bar shows how far off the estimate could be.${sums.red !== null || sums.blue !== null ? " An alliance's fuel adds up what its robots scored in their own matches, with other partners. It does not say how a match will end." : ""}</p>
       <div class="cp-rows" style="--n:${n}">${compareRows(facts).map((r) => rowHtml(r, sideOf)).join("")}</div>
       <p class="note small">Defence: at least 10 seconds within 5 ft of an opponent, in the opponents' zone. Defended: the same in its own zone, with the opponent close to it. Top speed is what it stays under for 95% of a match.</p>
       <section class="cp-starts" id="cpStarts"><h2>Where it usually starts</h2><ul>${facts.map((f) => `<li class="${sideOf(f.team)}"><b>${esc(f.team)}</b><span data-start="${esc(f.team)}">Loading.</span></li>`).join("")}</ul></section>`
@@ -128,12 +129,12 @@ export class CompareView {
     }
   }
 
-  sideHtml(a, name) {
+  sideHtml(a, name, sum) {
     const l = this.sides[a];
     return `<section class="cp-side ${a}" aria-labelledby="cpH-${a}"><h2 id="cpH-${a}" tabindex="-1">${name}</h2>
       ${l.length ? `<ul class="cp-teams">${l.map((t) => `<li>${iconHtml(this.icons, t)}<a href="/team/${encodeURIComponent(t)}"><b>${esc(t)}</b><span>${esc(nickname(t))}</span></a><button type="button" data-out="${esc(t)}" aria-label="Remove ${esc(t)}">×</button></li>`).join("")}</ul>` : ""}
       ${l.length < SIDE_MAX ? `<div class="cp-add"><input type="search" id="cpQ-${a}" placeholder="Add a team" aria-label="Add a team to the ${a} alliance, by number or name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cpL-${a}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><ul class="q-list hidden" id="cpL-${a}" role="listbox" aria-label="Teams"></ul></div>` : ""}
-      </section>`;
+      ${sum === null ? "" : `<p class="cp-sum">Together about <b>${num(sum)}</b> fuel a match</p>`}</section>`;
   }
 
   with(a, team) { const S = this.sides, l = [...S[a], team]; return a === "red" ? compareHref(l, S.blue) : compareHref(S.red, l); }

@@ -81,23 +81,35 @@ export function official(team, ek) {
 const COLS = [
   { id: "team", label: "Team", get: (r) => +r.team, grp: "team" },
   { id: "n", label: "Matches", title: "matches tracked for this team (in this scope); per-match averages from fewer than the minimum are marked and listed last", get: (r) => r.s.n, grp: "team" },
+  { id: "fuel", label: "Fuel / match", title: "estimated fuel scored per match (mean of the pipeline's per-robot estimate); range = mean of the per-match low and high", get: (r) => r.s.fuel, grp: "trk", est: true },
+  { id: "auto", label: "Auto", title: "estimated auto fuel per match", get: (r) => r.s.auto, grp: "trk" },
+  { id: "tele", label: "Teleop", title: "estimated teleop fuel per match", get: (r) => r.s.tele, grp: "trk" },
+  { id: "att", label: "Attempts", title: "scoring attempts per match: fuel sent at its own hub, in or not, counted from the video. Over the matches in which it was counted; a dash: not counted in enough matches yet", get: (r) => r.s.att, grp: "trk" },
+  { id: "hub", label: "Attempts seen", title: "fuel sent at its own hub, per match, as far as the software saw it; not all of it went in", get: (r) => r.s.hub, grp: "trk" },
+  // passes and dead time: per robot-match analyses joined by the season build (season.json pass_own / dead_s; null = not
+  // analysed). The older shot-detector count "pass" (launches classed as passes, any direction) stays in season.json.
+  { id: "pown", label: "Passes", noSort: true, title: "passes per match: fuel the robot sent toward its own alliance zone from the neutral zone or the opponents' side (not aimed at a hub; it need not be seen landing). Counts what the software saw: the software does not see every pass. On a number: how many were seen landing inside its own zone", get: (r) => r.s.pass_own, grp: "trk" },
+  { id: "shoot", label: "Scoring s", title: "seconds spent scoring or passing per match", get: (r) => r.s.shoot_s, grp: "trk" },
+  { id: "dead", label: "Dead s", title: "dead time: seconds per match the robot sat still for no visible reason (still 3 s or more while not scoring or passing and not at its tower in the endgame, or stopped until the end). The auto-teleop pause and stretches of frozen video are left out. What the software saw, from tracked positions", get: (r) => r.s.dead_s, grp: "trk" },
   { id: "dist", label: "Distance ft", title: "distance driven per match, match start to end", get: (r) => r.s.dist_m, grp: "trk" },
   { id: "spd", label: "Top speed ft/s", title: "robust top speed: each match's 95th-percentile speed, then the median over the matches (one false spike cannot set it)", get: (r) => r.s.spd_p95, grp: "trk" },
-  { id: "def", label: "Defence s", title: "close defence: seconds per match within 5 ft of an opponent on their side of the field", get: (r) => r.s.def_s, grp: "trk" },
-  { id: "defd", label: "Defended s", title: "seconds per match an opponent spent within 5 ft of it in its own zone", get: (r) => r.s.defd_s, grp: "trk" },
-  { id: "dead", label: "Dead s", title: "dead time: seconds per match the robot stood still (3 s or more outside its tower in the endgame, auto-teleop pause, and frozen video)", get: (r) => r.s.dead_s, grp: "trk" },
   { id: "zown", label: "Own zone", title: "share of match time in its own alliance zone", get: (r) => r.s.z_own, grp: "trk" },
   { id: "zmid", label: "Neutral", title: "share of match time in the neutral zone", get: (r) => r.s.z_mid, grp: "trk" },
   { id: "zopp", label: "Opp. zone", title: "share of match time in the opponents' alliance zone", get: (r) => r.s.z_opp, grp: "trk" },
   { id: "det", label: "Detected", title: "share of frames the robot was detected (the rest is estimated position); trust distance, speed and zones in proportion", get: (r) => r.s.det, grp: "trk" },
+  { id: "grade", label: "Grade A/B", title: "share of matches whose fuel estimate has confidence grade A or B", get: (r) => gradeAB(r.s), grp: "trk" },
   { id: "soft", label: "Named by software", title: "matches where the team number was read or inferred by software (grey A elsewhere), not entered by hand", get: (r) => r.s.id_soft, grp: "id" },
   { id: "flag", label: "Flagged", title: "matches where the team's alliance is flagged for an identity check", get: (r) => r.s.id_flag, grp: "id" },
   { id: "orank", label: "Rank", title: "official qualification rank (The Blue Alliance); all events: the best rank", get: (r) => (r.o.best ? r.o.best.rank : null), grp: "off", asc: true },
   { id: "orec", label: "W–L–T", title: "official qualification record (The Blue Alliance); all events: summed", get: (r) => (r.o.events ? (r.o.w + 0.5 * r.o.t) / Math.max(1, r.o.w + r.o.l + r.o.t) : null), grp: "off" },
+  { id: "oopr", label: "Fuel OPR", title: "official component OPR for fuel (The Blue Alliance): fuel per match solved from alliance totals over all the team's matches at the event; one event only", get: (r) => r.o.opr, grp: "off", evOnly: true },
   // EPA, Statbotics' rating, worked out by frc_vision_scout.epa (older builds: fetched from statbotics.io), in season.json as "sb":
   // one event = the team's EPA at the end of that event; all events = its season EPA (after its last match of the year)
-  { id: "sepa", label: "EPA", title: "total EPA (Statbotics' rating): points per match the team adds to its alliance's official score. One event: EPA at the end of that event; all events: the team's season EPA after its last match of the year", get: (r) => sbv(r, "epa"), grp: "sb" },
+  { id: "sepa", label: "EPA", title: "total EPA (Statbotics' rating): points per match the team adds to its alliance's official score (includes tower / climb points, which have no column here). One event: EPA at the end of that event; all events: the team's season EPA after its last match of the year", get: (r) => sbv(r, "epa"), grp: "sb" },
   { id: "srank", label: "EPA rank", title: "rank by total EPA. One event: among the event's teams (1 = highest); all events: world rank of the season EPA (tooltip on the number: district rank)", get: (r) => sbv(r, r.ek ? "rank" : "rank_w"), grp: "sb", asc: true },
+  { id: "sfuel", label: "Fuel EPA", title: "EPA of fuel points only (auto + teleop; 1 point per fuel in an active hub), comparable with Fuel / match and Fuel OPR", get: (r) => sbv(r, "fuel"), grp: "sb" },
+  { id: "sauto", label: "Auto fuel", title: "EPA of auto fuel points (no tower points)", get: (r) => sbv(r, "auto"), grp: "sb" },
+  { id: "stele", label: "Teleop fuel", title: "EPA of teleop fuel points: transition, the four shifts and the endgame period (no tower points)", get: (r) => sbv(r, "tele"), grp: "sb" },
 ];
 const sbv = (r, k) => (r.sb && fin(r.sb[k]) ? +r.sb[k] : null);
 const GRP_CLS = { off: " off-col", sb: " sb-col" };
@@ -117,13 +129,11 @@ export function officialCount(ek) { const ev = TBA.events[ek]; return (ev && ev.
 export class RankTable {
   constructor(app, el, { eventSelect = false, groups = null, page = 0 } = {}) {
     this.app = app; this.page = page; this.most = page || Infinity; this.el = el; this.eventSelect = eventSelect; this.groups = groups; this.video = !groups || groups.includes("trk");
-    this.sort = this.video ? { id: "dist", desc: true } : { id: "orank", desc: false }; this.showFew = true; this.filter = null;
+    this.sort = this.video ? { id: "fuel", desc: true } : { id: "orank", desc: false }; this.showFew = true; this.filter = null;
   }
 
   render(season, ek) {
     this.season = season; this.ek = ek && season.events[ek] ? ek : null;
-    const has = (g) => !this.groups || this.groups.includes(g);
-    if (isMatch13(season) && has("sb")) this.sort = { id: "sepa", desc: true };
     const min = season.min_matches || 3, s = this.ek ? season.events[this.ek] : season.season;
     this.el.innerHTML = `
       <div class="rank-ctl">
@@ -131,9 +141,12 @@ export class RankTable {
         <label class="chk${this.video ? "" : " hidden"}"><input type="checkbox" data-rank-few${this.showFew ? " checked" : ""}> Show teams with fewer than ${min} matches</label>
       </div>
       ${this.page ? `<div class="table-wrap tall" data-rank-table tabindex="0" role="region" aria-label="All numbers, a table that scrolls"></div><div data-rank-more></div>` : `<div class="table-wrap" data-rank-table></div>`}
-      <p class="note small">Click a column heading to sort (again to reverse).${!this.video ? sbNote(season, this.ek) : ` Distances in feet and speeds in ft/s. Per-match averages from fewer than ${min} tracked matches are marked <span class="few-tag">few</span> and ranked after the others.
+      <p class="note small">Click a column heading to sort (again to reverse).${!this.video ? sbNote(season, this.ek) : ` Distances in feet and speeds in ft/s. Fuel per robot is the pipeline's split of the
+        score bar's alliance counter by the scoring attempts seen (TBA has alliance totals only), so it depends on partners and on what the camera sees; how
+        many attempts go in is not measured. Per-match averages from fewer than ${min} tracked matches are marked <span class="few-tag">few</span> and ranked after the others.
         Robots whose slot has no team number cannot be ranked${s.slots_no_team ? `: ${plural(s.slots_no_team, "robot slot")} in ${plural(s.matches_with_unknown_slots, "match", "matches")} left out` : " (none here)"}.
-        Dead time is seconds per match standing still. A dash: not counted; * = from only some of the team's matches.
+        ${countedIn(s, "passes") ? `${PASS_NOTE} So they cannot be sorted by. A pass is fuel sent toward the team's own alliance zone from the neutral zone or the
+        opponents' side. ` : ""}Dead time is seconds per match standing still for no visible reason. A dash: not counted; * = from only some of the team's matches.
         Identity columns count matches; no identity on this page has been confirmed by a person.${this.groups ? "" : sbNote(season, this.ek)}`}</p>`;
     const sel = this.el.querySelector("[data-rank-ev]");
     if (sel) sel.onchange = (e) => { if (e.target.value) go(`/event/${encodeURIComponent(e.target.value)}/rankings`); };
@@ -146,7 +159,7 @@ export class RankTable {
     const out = [];
     for (const [team, t] of Object.entries(season.teams)) {
       const s = ek ? t.events[ek] : t.season;
-      if (s && s.n > 0) out.push({ team, s, o: official(team, ek), sb: s.sb || null, ek });
+      if (s) out.push({ team, s, o: official(team, ek), sb: s.sb || null, ek });
     }
     return out;
   }
@@ -154,7 +167,10 @@ export class RankTable {
   renderTable() {
     const min = this.season.min_matches || 3, ek = this.ek, wrap = this.el.querySelector("[data-rank-table]");
     if (!wrap) return;
-    const has = (g) => !this.groups || this.groups.includes(g), cols = COLS.filter((c) => !(c.evOnly && !ek) && has(c.grp) && (this.video || c.id !== "n"));
+    // the counted attempts, once a team here has them; until then what the older detector saw
+    const counted = Object.values(this.season.teams).some((t) => fin(((ek ? t.events[ek] : t.season) || {}).att));
+    const passes = Object.values(this.season.teams).some((t) => fin(((ek ? t.events[ek] : t.season) || {}).pass_own));
+    const has = (g) => !this.groups || this.groups.includes(g), cols = COLS.filter((c) => !(c.evOnly && !ek) && has(c.grp) && (this.video || c.id !== "n") && c.id !== (counted ? "hub" : "att") && (c.id !== "pown" || passes));
     const col = cols.find((c) => c.id === this.sort.id) || cols[Math.min(2, cols.length - 1)];
     const dir = this.sort.desc ? -1 : 1;
     let rows = this.rows();
@@ -182,17 +198,23 @@ export class RankTable {
       ${c.noSort ? `<span title="${esc(c.title)}">${esc(colLabel(c))}</span>` : `<button type="button" class="sort${c.id === col.id ? " on" : ""}" data-sort="${c.id}" title="${esc(c.title || "")}">${esc(colLabel(c))}${c.id === col.id ? (this.sort.desc ? " ▾" : " ▴") : ""}</button>`}</th>`).join("")}</tr>`;
     const body = shown.slice(0, this.most).map((r) => {
       const s = r.s, few = s.n < min, o = r.o;
+      const g = s.grades || {};
       const cell = {
         team: `<b>${teamLink(r.team, ek)}</b> ${nickSpan(r.team, ek)}`,
         n: `${s.n}${few ? ` <span class="few-tag" title="fewer than ${min} tracked matches: the averages are not ranked with the others">few</span>` : ""}${s.dnp ? ` <span class="dnp-sup" title="also scheduled in ${s.dnp} match${s.dnp === 1 ? "" : "es"} it did not play (not counted in the averages)">+${s.dnp} DNP</span>` : ""}${s.doubt ? ` <span class="dnp-sup" title="in ${s.doubt} match${s.doubt === 1 ? "" : "es"} it may not have played: its numbers there are left out until the video is checked (not counted in the averages)">+${s.doubt} in doubt</span>` : ""}`,
+        fuel: `~${fx(s.fuel)} <span class="dim">(${fx(s.fuel_lo)}–${fx(s.fuel_hi)})</span>`,
+        auto: fx(s.auto, 1), tele: fx(s.tele, 1), hub: fx(s.hub, 1), att: xCell(s, "att", fin(s.att) ? `could be ${fx(s.att_lo)} to ${fx(s.att_hi)}${s.att_few ? `; ${plural(s.att_few, "more match", "more matches")} left out, too little was seen` : ""}` : ""), shoot: fx(s.shoot_s, 1),
+        pown: xCell(s, "pass_own", fin(s.pass_own_land) ? `${fx(s.pass_own_land, 1)} per match seen landing inside its own zone` : ""),
+        dead: xCell(s, "dead_s", ""),
         dist: fx(toFt(s.dist_m)), spd: fx(toFt(s.spd_p95), 1),
-        def: xCell(s, "def_s", ""), defd: xCell(s, "defd_s", ""), dead: xCell(s, "dead_s", ""),
         zown: pct(s.z_own), zmid: pct(s.z_mid), zopp: pct(s.z_opp), det: pct(s.det),
+        grade: `<span title="${esc(["A", "B", "C", "D", "-"].filter((k) => g[k]).map((k) => `${k === "-" ? "no grade" : k}: ${g[k]}`).join(", "))}">${pct(gradeAB(s))}</span>`,
         soft: s.id_soft ? `<span class="idmark auto" title="named by software in ${s.id_soft} of ${s.n} matches (bumper read, elimination or vote fill); entered by hand in ${s.id_hand}">A</span> ${s.id_soft}/${s.n}` : `0/${s.n}`,
         flag: s.id_flag ? `<span class="diff" title="the team's alliance is flagged for an identity check in ${s.id_flag} match${s.id_flag === 1 ? "" : "es"}">${s.id_flag}</span>` : `<span class="dim">0</span>`,
         orank: o.best ? `${o.best.rank}<span class="dim">/${o.best.count}${!ek && o.events > 1 ? ` ${esc(shortEv(o.best.ek))}` : ""}</span>` : `<span class="dim">–</span>`,
         orec: o.events ? `${o.w}–${o.l}–${o.t}` : `<span class="dim">–</span>`,
-        sepa: sbCell(r, "epa"),
+        oopr: fin(o.opr) ? fx(o.opr) : `<span class="dim">–</span>`,
+        sepa: sbCell(r, "epa"), sfuel: sbCell(r, "fuel"), sauto: sbCell(r, "auto"), stele: sbCell(r, "tele"),
         srank: sbRank(r),
       };
       return `<tr class="${few ? "few" : ""}"><td class="n dim">${r.pos ?? ""}</td>${cols.map((c) => `<td class="${c.id === "team" ? "tm" : "n"}${GRP_CLS[c.grp] || ""}">${cell[c.id]}</td>`).join("")}</tr>`;
@@ -216,7 +238,7 @@ export class RankTable {
 
 const DASH = `<span class="dim">–</span>`;
 // the matches behind a team's passes, dead time or attempts; extras_n: season files from before 23 Dec 2026
-const BEHIND = { pass_own: "pass_n", dead_s: "dead_n", att: "att_n", def_s: "def_n", defd_s: "defd_n" };
+const BEHIND = { pass_own: "pass_n", dead_s: "dead_n", att: "att_n" };
 export const behind = (s, k) => (fin(s[BEHIND[k]]) ? s[BEHIND[k]] : fin(s.extras_n) ? s.extras_n : s.n);
 // a cell for one of them: dash without data; tooltip = extra detail and, when only some of the team's matches have the number, how many
 function xCell(s, k, detail) {
@@ -228,21 +250,21 @@ function xCell(s, k, detail) {
 function sbCell(r, k) { return fin(sbv(r, k)) ? fx(sbv(r, k), 1) : DASH; }
 function sbRank(r) {
   const b = r.sb;
-  if (r.ek) return b && fin(b.rank) ? `${b.rank}${fin(b.of) ? `<span class="dim">/${b.of}</span>` : ""}` : DASH;
+  if (r.ek) return b && fin(b.rank) ? `${b.rank}<span class="dim">/${b.of}</span>` : DASH;
   if (!b || !fin(b.rank_w)) return DASH;
   const d = fin(b.rank_d) ? `${String(b.district || "").toUpperCase()} district ${b.rank_d} of ${b.of_d}; ` : "";
-  return `<span title="${esc(`${d}world #${b.rank_w}${fin(b.of_w) ? ` of ${b.of_w}` : ""}`)}">${b.rank_w}${fin(b.of_w) ? `<span class="dim">/${b.of_w}</span>` : ""}</span>`;
+  return `<span title="${esc(`${d}world ${b.rank_w} of ${b.of_w} (season EPA)`)}">${b.rank_w}<span class="dim">/${b.of_w}</span></span>`;
 }
 
 // the ratings were worked out by the project itself (frc_vision_scout.epa), with Statbotics' method; else they are Statbotics' own
 export const ownEpa = (season) => !!(season && season.statbotics && season.statbotics.source === "computed");
 
-// one line for the note under the rankings: where the EPA/xP columns come from
+// one line for the note under the rankings: where the EPA columns come from and, per event, whether Statbotics had it
 function sbNote(season, ek) {
   const sb = season.statbotics;
   if (isMatch13(season)) {
     const e = ek ? sb.events && sb.events[ek] : sb.season;
-    return ` xP (EPA) columns: ratings from <a class="tba" href="${M13_SITE}" target="_blank" rel="noopener">Match 13</a>${e && e.fetched ? ` (fetched ${esc(e.fetched)})` : ""}, shown only for teams with tracked game data here.`;
+    return ` xP (EPA) columns: ratings from <a class="tba" href="${M13_SITE}" target="_blank" rel="noopener">Match 13</a>${e && e.fetched ? ` (fetched ${esc(e.fetched)})` : ""}, computed from official match scores, not from video tracking.`;
   }
   if (ownEpa(season)) {
     const e = ek ? sb.events && sb.events[ek] : sb.season;

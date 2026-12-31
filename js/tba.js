@@ -126,7 +126,7 @@ export function officialResult(meta) {
   const link = (url, text, name) => `<a href="${esc(url)}" target="_blank" rel="noopener" aria-label="This match on ${name}">${text}</a>`;
   const head = `<div class="or-h"><h2>Official result</h2>${link(matchUrl(mk), "TBA", "The Blue Alliance")}${first ? link(first, "FIRST", "FIRST's results site") : ""}</div>`;
   if (!t || t.red.score === null || t.blue.score === null) return `<div class="official">${head}<p class="dim">No official result yet.</p></div>`;
-  const cols = [];
+  const cols = PARTS.map(([name, short, k]) => [name, short, (t.red.hub || {})[k], (t.blue.hub || {})[k]]);
   for (const [name, short, k] of [["Tower", "Tower", "tower_points"], ["Fouls", "Fouls", "foul_points"], ["Adjustment", "Adj", "adjust_points"]]) if (t.red[k] || t.blue[k]) cols.push([name, short, t.red[k] || 0, t.blue[k] || 0]);
   const shown = cols.filter(([, , r, b]) => Number.isFinite(r) && Number.isFinite(b));
   const row = (a, i) => `<tr class="${a}${t.winner === a ? " w" : ""}"><th scope="row"><span>${AL[a]}</span></th>${shown.map((c) => `<td${c[i] ? "" : ` class="z"`}>${c[i]}</td>`).join("")}<td class="t">${num(t[a].score)}</td></tr>`;
@@ -135,7 +135,7 @@ export function officialResult(meta) {
   const notes = [...rp, ...all("surrogates", "played as a surrogate", "played as surrogates"), ...all("dqs", "was disqualified", "were disqualified")];
   if (shown.some((c) => c[0] === "Fouls")) notes.push("Fouls: points from the other alliance's fouls.");
   return `<div class="official">${head}
-    <div class="or-box"><table><thead><tr><td></td>${shown.map(([name, short]) => `<th scope="col">${name === short ? name : `<abbr title="${name}"><span class="l">${name}</span><span class="s">${short}</span></abbr>`}</th>`).join("")}<th scope="col" class="t">Score</th></tr></thead><tbody>${row("red", 2)}${row("blue", 3)}</tbody></table></div>
+    <div class="or-box"><table${shown.length > 9 ? ` class="n11"` : ""}><thead><tr><td></td>${shown.map(([name, short]) => `<th scope="col">${name === short ? name : `<abbr title="${name}"><span class="l">${name}</span><span class="s">${short}</span></abbr>`}</th>`).join("")}<th scope="col" class="t">Score</th></tr></thead><tbody>${row("red", 2)}${row("blue", 3)}</tbody></table></div>
     ${notes.map((n) => `<p class="note small">${esc(n)}</p>`).join("")}</div>`;
 }
 

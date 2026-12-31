@@ -5,9 +5,10 @@
 //   (the team page is teampage.js)
 // Reads only index.json, the TBA event files, season.json and season_matches.json; never a match's meta.json or
 // frames.json (those load on the match page only).
+import { hasCounts, countCell, countSeg, countKey } from "./fuelcount.js";
 import { esc, hiddenSay, isHidden } from "./data.js";
 import { TBA, teamLink, eventUrl, fmtDates, matchKeyLink } from "./tba.js";
-import { loadSeason, loadFigures, RankTable, official, int, officialCount, ownEpa, isMatch13, M13_SITE } from "./home.js";
+import { loadSeason, loadFigures, RankTable, official, int, officialCount, ownEpa, M13_SITE } from "./home.js";
 import { seasonFigures } from "./seasonnumbers.js";
 import { placeOf, seasonWeek } from "./eventnames.js";
 import { cueRows } from "./scrollcue.js";
@@ -83,9 +84,10 @@ function matchRow(r, opts) {
     const me = team && x.team === String(team), dnp = x.team && dnpTeams.has(x.team), maybe = x.team && !dnp && doubtTeams.has(x.team);
     const html = x.team ? `${teamLink(x.team, ek)}${x.sur ? `<sup title="surrogate">S</sup>` : ""}${x.dq ? `<sup title="disqualified">DQ</sup>` : ""}${dnp ? `<sup class="dnp-sup" title="did not play this match (not on the field)">DNP</sup>` : ""}`
       : `<span class="team-unknown" title="no team number for this robot">${esc(x.slot || "?")}</span>`;
-    return `<div class="mc a-${a[0]}${i + 1} ${a}${win === a ? " w" : ""}${me ? " me" : ""}${dnp ? " dnp" : ""}${maybe ? " maybe" : ""}"${maybe ? ` title="${esc(x.team)} may not have played this match or was out of sight: its numbers are left out"` : ""}>${html}</div>`;
+    return `<div class="mc a-${a[0]}${i + 1} ${a}${win === a ? " w" : ""}${me ? " me" : ""}${dnp ? " dnp" : ""}${maybe ? " maybe" : ""}"${maybe ? ` title="${esc(x.team)} may not have played this match, was out of sight, or its fuel could not be counted or told from a partner's: its numbers are left out"` : ""}>${html}</div>`;
   }).join("");
-  const score = (a) => `<div class="mc a-${a[0]}s sc ${a}${win === a ? " w" : ""}">${isPlayed ? `${rpDots(bonusRp(o, a), o[a].rp)}${o[a].score}` : `<span class="dim">–</span>`}</div>`;
+  const score = (a) => opts.fuel ? `<div class="mc a-${a[0]}s sc ${a}${win === a ? " w" : ""}">${countCell(fm, a === "red" ? 0 : 1)}</div>` : `<div class="mc a-${a[0]}s sc ${a}${win === a ? " w" : ""}">${isPlayed ? `${rpDots(bonusRp(o, a), o[a].rp)}${o[a].score}` : `<span class="dim">–</span>`}</div>`;
+  const fm = t && figs && figs.matches ? figs.matches[t.id] : null;
   const href = t ? `/match/${encodeURIComponent(t.id)}` : null;
   const why = t || (r.soon && isPlayed) ? "" : whyUntracked(o);
   const res = !isPlayed || !mine ? "" : win === mine ? "W" : win ? "L" : "T";
@@ -96,7 +98,7 @@ function matchRow(r, opts) {
 }
 
 export function matchTable(rows, opts) {
-  const head = `<div class="mrow mhead" aria-hidden="true"><div class="mc a-nm">Match</div><div class="mc h-red">Red alliance</div><div class="mc h-blue">Blue alliance</div><div class="mc h-sc">Score</div></div>`;
+  const head = `<div class="mrow mhead" aria-hidden="true"><div class="mc a-nm">Match</div><div class="mc h-red">Red alliance</div><div class="mc h-blue">Blue alliance</div><div class="mc h-sc">${opts.fuel ? "Fuel" : "Score"}</div></div>`;
   return `<div class="mtable ev" role="list">${head}${rows.map((r) => matchRow(r, opts)).join("")}</div>`;
 }
 
@@ -125,7 +127,7 @@ class EventTable extends RankTable {
 const OLD_TABS = { teams: "rankings", numbers: "scouting" };
 const SOURCE = { scouting: ["scout", `From our video tracking. ${ESTIMATES}`], rankings: ["rate", "From official results, not from our video."] };
 export class EventView {
-  constructor(app) { this.app = app; this.metric = "dist_m"; this.sort = "avg"; this.zone = "own"; this.order = "rating"; }
+  constructor(app) { this.app = app; this.metric = "fuel"; this.sort = "avg"; this.zone = "own"; this.order = "rank"; }
 
   async show(ek, tab) {
     const app = this.app, el = $("view-event");
@@ -161,34 +163,34 @@ export class EventView {
     const q = rows.filter((r) => !r.playoff), p = rows.filter((r) => r.playoff);
     // two columns side by side on a wide screen, each reading downwards
     const table = (list) => { const h = Math.ceil(list.length / 2); return `<div class="ec-two">${[list.slice(0, h), list.slice(h)].filter((l) => l.length).map((l) => matchTable(l, opts)).join("")}</div>`; };
-    body.innerHTML = inEvent(`${!ev || !ev.matches ? `<p class="note">No official match list for this event here (${esc((TBA.index.events[ek] || {}).status || "no TBA file")}); only the tracked matches are listed.</p>` : ""}
-      ${sky.length >= C.SKY_MIN ? `<h2>Every score</h2>${C.skylineHtml(sky)}` : ""}
-      ${p.length ? `<h2>Playoffs</h2>${C.championHtml(B)}${C.bracketHtml(B) || table(p)}` : ""}
-      ${q.length ? `<h2>Qualification matches</h2>${q.some((r) => bonusRp(r.o, "red") !== null) ? `<p class="ec-dots"><span class="rps"><i class="on"></i></span> A yellow dot is a bonus ranking point. A win is worth 3 more.</p>` : ""}${table(q)}` : ""}
+    const can = hasCounts(rows, figs), fuel = (opts.fuel = can && this.count === "fuel");
+    body.innerHTML = inEvent(`${can ? countSeg(fuel ? "fuel" : "score") : ""}${fuel ? countKey(rows, figs) : ""}${!ev || !ev.matches ? `<p class="note">No official match list for this event here (${esc((TBA.index.events[ek] || {}).status || "no TBA file")}); only the tracked matches are listed.</p>` : ""}
+      ${!fuel && sky.length >= C.SKY_MIN ? `<h2>Every score</h2>${C.skylineHtml(sky)}` : ""}
+      ${p.length ? `<h2>Playoffs</h2>${fuel ? table(p) : `${C.championHtml(B)}${C.bracketHtml(B) || table(p)}`}` : ""}
+      ${q.length ? `<h2>Qualification matches</h2>${!fuel && q.some((r) => bonusRp(r.o, "red") !== null) ? `<p class="ec-dots"><span class="rps"><i class="on"></i></span> A yellow dot is a bonus ranking point. A win is worth 3 more.</p>` : ""}${table(q)}` : ""}
       <p class="note small">Results from <a class="tba" href="${esc(eventUrl(ek))}" target="_blank" rel="noopener">The Blue Alliance</a>. Greyed matches have no replay here.</p>`, ek);
     cueRows(body);
-    C.bindSkyline(body, sky);
+    if (can) body.querySelector("[data-seg=count]").onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { this.count = b.dataset.c; this.matches(body, ek, rows, figs); } };
+    if (!fuel) C.bindSkyline(body, sky);
     C.bindBracket(body);
   }
 
   scouting(body, ek, rows, figs, season) {
     const s = season.events[ek], games = C.teamGames(rows, figs);
     if (!s || !games.size) { body.innerHTML = `<p class="dim">No tracked matches at this event.</p>`; return; }
-    const metrics = C.metricsOf(games), metric = metrics.some((m) => m.id === this.metric) ? this.metric : (metrics[0] ? metrics[0].id : "dist_m");
+    const metrics = C.metricsOf(games), metric = metrics.some((m) => m.id === this.metric) ? this.metric : "fuel";
     const first = window.matchMedia("(max-width: 700px)").matches ? 12 : 16, shown = (k) => (this.open.has(k) ? Infinity : first);
-    const defence = C.defenceHtml(season.events, ek, games);
-    const R = isMatch13(season) ? C.ratings(season, ek) : null;
-    const xpSection = R && R.kind === "xP" && R.list.length
-      ? `<section><h2>xP (EPA) rankings <small class="dim">(${R.list.length} tracked robots, <a class="tba" href="${M13_SITE}" target="_blank" rel="noopener">Match 13</a>)</small></h2>${C.ratingsHtml(R, "rating")}</section>`
-      : "";
-    body.innerHTML = inEvent(`${xpSection}<div class="ec-grid">
+    const R = C.ratings(season, ek), aKind = R.kind === "EPA" ? "EPA" : "OPR", agree = C.agreementHtml(C.agreement(season, ek, R), aKind), trend = C.trendsHtml(C.trends(games)), defence = C.defenceHtml(season.events, ek, games);
+    body.innerHTML = inEvent(`<div class="ec-grid">
         <section><h2>Each robot, match by match</h2>
           <div class="ec-seg" id="ecMetric" role="group" aria-label="What to show">${metrics.map((m) => `<button type="button" data-m="${m.id}">${m.label}</button>`).join("")}</div>
           <div class="ec-sort" id="ecSortRow"><span id="ecSortBy">Sort by</span><div class="ec-seg" id="ecSort" role="group" aria-labelledby="ecSortBy">${C.SORTS.map((o) => `<button type="button" data-s="${o.id}">${o.label}</button>`).join("")}</div></div>
           <div id="ecStrips"></div>
           <p class="note small"><span id="ecNote"></span> A dot is one match.</p></section>
+        ${trend ? `<section><h2>As the event went on</h2>${trend}<p class="note small">Average fuel per match in the first and second half of a robot's qualification matches. A bar is one match.</p></section>` : ""}
         <section><h2>Where they spend the match</h2><div id="ecZones"></div></section>
         ${defence ? `<section><h2>How much defence is played</h2>${defence}</section>` : ""}
+        ${agree ? `<section><h2>Does it match the ratings?</h2>${agree}<p class="note small">Fuel per match, one dot per team. On the line, our estimate and the ${aKind} agree. Both share out the same alliance scores: ours by the scoring seen on video, the ${aKind} by comparing results across matches.</p></section>` : ""}
       </div>
       <details class="more" id="ecTable"><summary><h2>All scouting numbers</h2></summary><div></div></details>
       ${seasonFigures(s)}`, ek);
@@ -211,20 +213,17 @@ export class EventView {
     drawStrips(metric);
     cueRows(body);
     drawZones();
-    this.table($("ecTable"), season, ek, isMatch13(season) ? ["team", "sb", "trk", "id"] : ["team", "trk", "id"]);
+    this.table($("ecTable"), season, ek, ["team", "trk", "id"]);
   }
 
   rankings(body, ek, season) {
-    const R = C.ratings(season, ek), m13 = isMatch13(season), m13Link = `<a class="tba" href="${M13_SITE}" target="_blank" rel="noopener">Match 13</a>`, sb = `<a class="tba" href="${SB_SITE}/event/${encodeURIComponent(ek)}" target="_blank" rel="noopener">Statbotics</a>`, tba = `<a class="tba" href="${esc(eventUrl(ek))}" target="_blank" rel="noopener">The Blue Alliance</a>`;
-    if (!R.ranked && !R.kind) { body.innerHTML = `<p class="dim">No tracked robots with ratings at this event yet.</p>`; return; }
+    const R = C.ratings(season, ek), sb = `<a class="tba" href="${SB_SITE}/event/${encodeURIComponent(ek)}" target="_blank" rel="noopener">Statbotics</a>`, m13 = `<a class="tba" href="${M13_SITE}" target="_blank" rel="noopener">Match 13</a>`, tba = `<a class="tba" href="${esc(eventUrl(ek))}" target="_blank" rel="noopener">The Blue Alliance</a>`;
+    if (!R.ranked && !R.kind) { body.innerHTML = `<p class="dim">This event has no qualification ranking and no ratings: only playoff matches were played.</p>`; return; }
     const both = R.ranked && R.kind, by = !R.ranked ? "rating" : !R.kind ? "rank" : this.order;
-    const rateDesc = R.kind === "xP" ? `<b>xP (EPA)</b> is the points a robot adds to its alliance's score, from ${m13Link}.`
-      : R.kind === "EPA" ? `<b>EPA</b> is the points a robot adds to its alliance's score: a version of Elo from ${sb}${ownEpa(season) ? ", worked out here the same way from official results" : ""}.`
-        : R.kind ? `<b>OPR</b> is the rating of ${tba}: the points a robot adds to its alliance's score.` : "";
-    body.innerHTML = `<p class="ec-lead">Showing only the ${R.list.length} robots with tracked game data here. ${rateDesc}${R.ranked ? ` <b>Rank</b> is the official qualification ranking.` : ""}</p>
-      ${both ? `<div class="ec-seg" id="ecOrder" role="group" aria-label="Order by"><button type="button" data-o="rating">By ${R.kind === "xP" ? "xP (EPA)" : R.kind}</button><button type="button" data-o="rank">By rank</button></div>` : ""}
+    body.innerHTML = `<p class="ec-lead">${R.ranked ? `<b>Rank</b> is the official qualification ranking. ` : ""}${R.kind === "xP" ? `<b>xP</b> is the rating from ${m13}: the points a robot adds to its alliance's score.` : R.kind === "EPA" ? `<b>EPA</b> is the points a robot adds to its alliance's score: a version of Elo from ${sb}${ownEpa(season) ? ", worked out here the same way from official results" : ""}.` : R.kind ? `<b>OPR</b> is the rating of ${tba}: the points a robot adds to its alliance's score. ${sb} has no ratings for this event here.` : ""}</p>
+      ${both ? `<div class="ec-seg" id="ecOrder" role="group" aria-label="Order by"><button type="button" data-o="rank">By rank</button><button type="button" data-o="rating">By ${R.kind}</button></div>` : ""}
       <div id="ecRate"></div>
-      <p class="note small">${both ? `▲ or ▼: rated at least ${C.farOf(R)} places above or below its rank, often down to its schedule and partners. ` : ""}${m13 ? `xP ratings from ${m13Link}; ranks` : "Ranks"} from ${tba}.</p>
+      <p class="note small">${both ? `▲ or ▼: rated at least ${C.farOf(R)} places above or below its rank, often down to its schedule and partners. ` : ""}Ranks from ${tba}.</p>
       <details class="more" id="ecTable"><summary><h2>All ranking numbers</h2></summary><div></div></details>`;
     const draw = (o) => { $("ecRate").innerHTML = inEvent(C.ratingsHtml(R, o), ek); if (both) for (const b of $("ecOrder").children) { b.classList.toggle("on", b.dataset.o === o); b.setAttribute("aria-pressed", String(b.dataset.o === o)); } };
     if (both) $("ecOrder").onclick = (e) => { const b = e.target.closest("[data-o]"); if (b) draw((this.order = b.dataset.o)); };

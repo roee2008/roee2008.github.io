@@ -7,8 +7,11 @@ import { eventInfo } from "./pages.js";
 import { soonLinks } from "./queue.js";
 
 // the places the box looks at, in turn (the picture is 360 x 190), and what it says there
-const STOPS = [[54, 54, "nope"], [180, 48, "nobody here"], [306, 58, "not here either"], [298, 140, "empty spot"], [180, 146, "hm"], [58, 140, "still nothing"]];
+const STOPS = [[54, 54, "nope"], [180, 48, "nobody here"], [306, 58, "not here either"], [298, 140, "only fuel"], [180, 146, "hm"], [58, 140, "still nothing"]];
 const LOOP = 17000, SLOT = 1 / STOPS.length, STILL = 1; // STILL: where the box is when nothing moves
+// the fuel: from, to, and when it rolls, as shares of the loop; the first five pass while the box is at "only fuel"
+const FUEL = [[346, 128, 262, 146, 0.44, 0.62], [346, 150, 278, 156, 0.46, 0.64], [346, 140, 286, 134, 0.45, 0.6], [340, 172, 306, 151, 0.47, 0.61], [346, 116, 318, 130, 0.48, 0.66],
+  [14, 100, 140, 168, 0.05, 0.3], [14, 112, 158, 160, 0.07, 0.33], [14, 84, 150, 30, 0.7, 0.93], [14, 72, 134, 66, 0.72, 0.94], [205, 16, 214, 112, 0.78, 0.96], [230, 172, 200, 90, 0.2, 0.42], [140, 16, 160, 104, 0.24, 0.48]];
 
 const at = (i) => STOPS[(i + STOPS.length) % STOPS.length];
 // the robot's place while the box is at stop i: where the box has just been, turned to the box
@@ -22,7 +25,7 @@ export function missingWords(kind, id, event = null, soon = []) {
   if (kind === "team" && soon.length) return ["We haven't seen this team yet", `Team ${q} played at ${soonLinks(soon)}. ${soon.length > 1 ? "Those events are" : "That event is"} not processed yet, so there are no numbers.`];
   if (kind === "team") return ["We haven't seen this team yet", /^\d{1,5}$/.test(id) ? `No match of team ${q} is on this site so far. ${out(teamUrl(id), "The Blue Alliance")} may know where it plays.` : `${q} is not a team number we know.`];
   if (kind === "match") return ["We can't find this match", `${id ? `${q} is not among the matches we have tracked.` : "This address names no match."}${event ? ` <a href="/event/${encodeURIComponent(event.key)}/matches">See the matches of ${esc(event.name)}</a>` : ""}`];
-  return ["Nothing here", "We looked all over the field, and there is no page at this address."];
+  return ["Nothing here but fuel", "We looked all over the field, and there is no page at this address."];
 }
 
 function picture() {
@@ -34,6 +37,7 @@ function picture() {
     <path class="trench" d="M93 12h24v32.5h-24zM93 145.5h24v32.5h-24zM243 12h24v32.5h-24zM243 145.5h24v32.5h-24z"/>
     <path class="br" d="M93 44.5h24v101h-24z"/><path class="bb" d="M243 44.5h24v101h-24z"/><path class="hr" d="M93 83h24v24h-24z"/><path class="hb" d="M243 83h24v24h-24z"/>
     <rect class="edge" x="10" y="12" width="340" height="166"/><path class="wr" d="M10 12V178"/><path class="wb" d="M350 12V178"/>
+    ${FUEL.map(([, , x, y]) => `<circle class="fuel" r="4" style="transform:translate(${x}px,${y}px)"/>`).join("")}
     <g class="bot" style="transform:translate(${r.x}px,${r.y}px)"><g class="turn" style="transform:rotate(${r.turn.toFixed(0)}deg)"><rect x="-11" y="-11" width="22" height="22" rx="2.5"/><path d="M12.5-5 19 0 12.5 5z"/></g><text y="5">?</text></g>
     <g class="hunt" style="transform:translate(${bx}px,${by}px)"><g class="grip"><rect x="-23" y="-20" width="46" height="40"/><path d="${corner}"/></g>${STOPS.map((s) => `<text y="-26" opacity="${s[2] === say ? 1 : 0}">${s[2]}</text>`).join("")}</g>
   </svg>`;
@@ -62,6 +66,11 @@ function play(svg) {
   svg.querySelectorAll(".hunt text").forEach((el, i) => {
     const a = (i + 0.52) * SLOT, b = (i + 1) * SLOT;
     run(el, [{ offset: 0, opacity: 0 }, { offset: a, opacity: 0 }, { offset: a + 0.008, opacity: 1 }, { offset: Math.min(b, 0.99), opacity: 1 }, { offset: Math.min(b + 0.008, 1), opacity: 0 }, { offset: 1, opacity: 0 }]);
+  });
+  svg.querySelectorAll(".fuel").forEach((el, i) => {
+    const [x, y, x1, y1, a, b] = FUEL[i], end = Math.min(b + 0.05, 0.99);
+    run(el, [{ offset: 0, opacity: 0, transform: move(x, y) }, { offset: a, opacity: 0, transform: move(x, y) }, { offset: a + 0.01, opacity: 1, transform: move(x, y), easing: "ease-out" },
+      { offset: b, opacity: 1, transform: move(x1, y1) }, { offset: end, opacity: 1, transform: move(x1, y1) }, { offset: Math.min(end + 0.01, 1), opacity: 0, transform: move(x1, y1) }, { offset: 1, opacity: 0, transform: move(x1, y1) }]);
   });
 }
 

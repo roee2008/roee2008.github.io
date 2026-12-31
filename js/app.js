@@ -12,12 +12,12 @@
 //   anything else, and an event, team or match that is not here: js/missing.js
 //   /training[/<event>]             "Training data: robot photos" (js/training.js; linked from the footer only)
 // Old "#/..." links are turned into these by js/route.js.
-import { isReplayed, REPLAYED, skippedNote } from "./fuelcount.js";
+import { countsHtml, isReplayed, REPLAYED, skippedNote } from "./fuelcount.js";
 import { SLOTS, slotOrder, loadIndex, loadLists, matchCount, teamEventKeys, loadField, loadMeta, loadMatch, trackAt, teamLabel, isAbsent, absentWhy, isDoubtful, doubtWhy, esc, notSeenAt } from "./data.js";
 import { setStyle } from "./draw.js";
-import { Playback, shapeSvg, liveRow } from "./playback.js";
+import { Playback, shapeSvg, liveRow, fuelSoFar } from "./playback.js";
 import { AutoView, slotOfTeam } from "./autoview.js";
-import { mapsHtml, compareHtml, compareNote, cameraNote, robotDetail, drawRobotMap, topRobot, sureText, shortNote, teamOf, scoutingTable } from "./stats.js";
+import { mapsHtml, compareHtml, compareNote, cameraNote, robotDetail, drawRobotMap, topRobot, sureText, shortNote, teamOf, scoutingTable, allianceTable } from "./stats.js";
 import { loadFigures } from "./home.js";
 import { installTapTips } from "./touch.js";
 import { EventsView } from "./events.js";
@@ -33,8 +33,9 @@ import { loadQueue, waiting } from "./queue.js";
 import { showSoon } from "./soonpage.js";
 import { TeamView, teamHeader, tabOf } from "./teampage.js";
 import { CompareView } from "./comparepage.js";
-import { loadTba, nickSpan, officialResult, teamInfo } from "./tba.js";
+import { loadTba, nickSpan, officialResult, teamInfo, periodComparison } from "./tba.js";
 import { TrainingView } from "./training.js";
+import { FieldView } from "./field3d.js";
 
 const $ = (id) => document.getElementById(id);
 // view -> the section that shows it; the header shown above it; the top-bar tab that is lit
@@ -70,6 +71,7 @@ class App {
     });
     document.addEventListener("click", (e) => { const b = e.target.closest("[data-play]"); if (b) { this.selected = b.dataset.slot; this.go("play", b.dataset.play); } });
     this.pb = new Playback(this);
+    this.field3d = new FieldView(this); // Playback's field: 3D replay (default) or the 2D map (js/field3d.js)
     this.av = new AutoView(this);
     this.eventsView = new EventsView(this);
     this.eventView = new EventView(this);
@@ -153,8 +155,8 @@ class App {
     for (const s of new Set(Object.values(SECTION))) $(`view-${s}`).classList.toggle("hidden", s !== section);
     for (const h of ["matchHead", "teamHead"]) $(h).classList.toggle("hidden", HEAD[v] !== h);
     for (const a of document.querySelectorAll(".tabs a[data-nav]")) { const on = a.dataset.nav === NAV[v]; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); }
-    if (v !== "play") this.pb.pause();
-    if (v !== "auto") this.av.pause();
+    if (v !== "play") { this.pb.pause(); this.field3d.leave(); }
+    if (v !== "auto") { this.av.pause(); this.av.fv.leave(); } // the Auto page's 3D view too
   }
 
   // ---------------------------------------------------------------- list pages (light files only)
@@ -231,6 +233,7 @@ class App {
     }
     $("playOfficial").innerHTML = `${officialResult(m.meta)}${isReplayed(m.meta) ? `<p class="note small">${REPLAYED}</p>` : ""}${skippedNote(m.meta) ? `<p class="note small">${esc(skippedNote(m.meta))}</p>` : ""}<p class="play-data"><a href="/data?match=${encodeURIComponent(m.id)}">Download this match's data</a></p>`;
     this.renderDetail();
+    this.field3d.showMatch(m); // mounts the 3D view (or keeps it) unless the visitor chose 2D
   }
 
   select(s) {
@@ -238,6 +241,8 @@ class App {
     if (this.pb.m) { this.pb.tlStatic = null; this.pb.render(true); this.pb.renderPickState(); }
     if (this.view === "auto") this.av.render(true);
     this.renderDetail();
+    this.field3d.onPageSelect(s); // the 3D field view shows the same robot (no-op when it is not mounted)
+    this.av.fv.onPageSelect(s);   // and the Auto page's
   }
 
   renderDetail() {
@@ -267,7 +272,7 @@ class App {
       }
       return;
     }
-    const f = this.pb.frame, t = trackAt(m, s, f), L = liveRow(m, s, f), lost = t && t.notSeen ? notSeenAt(m, s, f) : null;
+    const f = this.pb.frame, t = trackAt(m, s, f), L = liveRow(m, s, f), fu = fuelSoFar(m, s, f), lost = t && t.notSeen ? notSeenAt(m, s, f) : null;
     if (el.dataset.slot !== s || el.dataset.match !== m.id) {
       el.dataset.slot = s; el.dataset.match = m.id;
       el.innerHTML = `<div class="d-head"><svg width="20" height="20">${shapeSvg(s, 10, 10, 8)}</svg><h2>${teamOf(m.meta, s)}</h2>${m.meta.robots[s].team ? nickSpan(teamLabel(m.meta, s), m.meta.event_key) : ""}</div>
@@ -279,8 +284,8 @@ class App {
     }
     $("dHide").textContent = this.pb.visible(s) ? "Hide on the field" : "Show on the field";
     const kv = (k, v) => `<div class="kv"><span class="k">${k}</span><span class="v">${v}</span></div>`;
-    el.querySelector(".d-live").innerHTML = kv("Now", lost ? "–" : esc(L.now || "–")) +
-      kv("Speed", L.speed || "–") +
+    el.querySelector(".d-live").innerHTML = kv("Now", L.kind && L.kind !== "lost" ? `<span class="shoot">${L.now}</span>` : lost ? "–" : esc(L.now || "–")) +
+      kv("Speed", L.speed || "–") + kv("Fuel so far", !fu ? "–" : fu.low === undefined ? "0" : `${fu.est} <small>could be ${fu.low} to ${fu.high}</small>`) +
       kv("Position", lost ? `out of view, ${Math.floor(lost.secs)} s` : t ? (t.inView || !t.coasted ? "seen" : "estimated") : "–");
   }
 
@@ -291,9 +296,9 @@ class App {
     if (this.selected && !SLOTS.includes(this.selected)) this.selected = null;
     this.setView("robots");
     this.matchId = id; this.robotsMeta = meta; this.robotsFigs = figs;
-    $("robotsTables").innerHTML = `<h3>Each robot</h3><div class="table-wrap">${scoutingTable(meta, figs)}</div>`;
+    $("robotsTables").innerHTML = `<h3>Each robot</h3><div class="table-wrap">${scoutingTable(meta, figs)}</div><h3>Who scored the fuel, shift by shift</h3><div class="table-wrap">${allianceTable(meta)}</div>${meta.tba && meta.tba.periods && !isReplayed(meta) ? `<h3>Shift by shift, official and the score bar</h3><div class="table-wrap">${periodComparison(meta)}</div>` : ""}`;
     $("robotsMaps").innerHTML = mapsHtml(meta);
-    $("robotsCount").innerHTML = "";
+    $("robotsCount").innerHTML = countsHtml(meta);
     const missing = [skippedNote(meta), cameraNote(meta)].filter(Boolean).join(" ");
     $("robotsCamera").textContent = missing; $("robotsCamera").hidden = !missing;
     this.drawRobots(); this.drawRobotMaps();
@@ -323,6 +328,7 @@ class App {
     const slot = slotOfTeam(m.meta, team);
     if (slot) this.selected = slot; // a link from a team's page opens with that robot picked
     await this.av.showMatch(id, frame);
+    if (slot && turn === this.turn) this.av.fv.onPageSelect(slot);
   }
 
   // ---------------------------------------------------------------- keyboard
@@ -351,9 +357,9 @@ class App {
     else if (k === "]") { handled(); pb.bumpRate(1); }
     else if (slotKeys[k]) { handled(); this.select(this.selected === slotKeys[k] ? null : slotKeys[k]); }
     else if (k === "Escape" || k === "0") { handled(); this.select(null); }
-    else if ("bBtTnN".includes(k) && k.length === 1) {
+    else if ("bBtTnNsSfF".includes(k) && k.length === 1) {
       handled();
-      pb.toggleLayer({ b: "boxes", t: "trails", n: "labels" }[k.toLowerCase()]);
+      pb.toggleLayer({ b: "boxes", t: "trails", n: "labels", s: "shooting", f: "flights" }[k.toLowerCase()]);
     }
     else if (k === "v" || k === "V") { handled(); pb.toggleCrop(); }
     else if (k === "o" || k === "O") { handled(); pb.toggleOverlay(); }

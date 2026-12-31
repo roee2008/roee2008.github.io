@@ -109,16 +109,21 @@ function pile(canvas, count, still) {
 
 export function seasonPictures(el, s) {
   const t = s.totals || {};
-  const driven = (t.distance_m || 0) / MILE_M, trip = journey(driven), pct = Math.min(100, trip.share * 100);
-  const play = s.matches * MATCH_S, blocks = Math.max(1, Math.ceil(play / 86400));
+  const official = t.official_fuel_matches === s.matches, fuel = Math.round(official ? t.official_fuel : t.score_bar_fuel), unit = ballUnit(fuel), balls = Math.round(fuel / unit);
+  const driven = t.distance_m / MILE_M, trip = journey(driven), pct = Math.min(100, trip.share * 100);
+  const play = s.matches * MATCH_S, shoot = t.shooting_s, blocks = Math.max(1, Math.ceil(Math.max(play, shoot) / 86400));
   const strip = (seconds, cls) => `<div class="sn-days ${cls}" aria-hidden="true">${Array.from({ length: blocks }, (_, i) => `<i><b style="width:${(Math.max(0, Math.min(1, seconds / 86400 - i)) * 100).toFixed(1)}%"></b></i>`).join("")}</div>`;
-  el.innerHTML = `<div class="sn-two">
+  el.innerHTML = `<div class="sn-fuel"><p><b>${int(fuel)}</b> fuel scored<span>One dot here is ${int(unit)}</span></p>
+      <canvas role="img" aria-label="A pile of ${int(balls)} yellow dots, one for every ${int(unit)} fuel scored"></canvas></div>
+    <div class="sn-two">
       <div class="sn-trip"><p><b>${int(driven)}</b> miles driven, all robots together</p>
         <div class="sn-road" aria-hidden="true"><span class="sn-done" style="--to:${pct.toFixed(1)}%"></span>${trip.passed.map((c) => `<i style="left:${((c.miles / trip.miles) * 100).toFixed(1)}%"></i>`).join("")}<span class="sn-bot" style="--to:${pct.toFixed(1)}%"></span></div>
         <p class="sn-ends"><span>Toronto</span><span>${trip.name ? `${trip.name}, ${int(trip.miles)} miles` : `Round the world, ${int(trip.miles)} miles`}</span></p></div>
-      <div class="sn-time"><p><b>${daysHours(play)}</b> of matches, back to back</p>${strip(play, "")}</div>
+      <div class="sn-time"><p><b>${daysHours(play)}</b> of matches, back to back</p>${strip(play, "")}
+        <p><b>${daysHours(shoot)}</b> of scoring and passing, all robots</p>${strip(shoot, "shoot")}</div>
     </div>`;
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  pile(el.querySelector("canvas"), balls, still);
   const trips = el.querySelector(".sn-two");
   if (still) trips.classList.add("go");
   else { const seen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seen.disconnect(); trips.classList.add("go"); } }, { threshold: 0.5 }); seen.observe(trips); }
@@ -131,10 +136,12 @@ export function countedIn(s, what) {
   return s.passes || s.dead || !x.matches || what === "attempts" ? null : { matches: x.matches, robots: x.robot_slots, ...(what === "passes" ? { n: x.passes_own } : { s: x.dead_s }) };
 }
 export function seasonFigures(s) {
-  const t = s.totals || {}, d = countedIn(s, "dead"), id = s.identity || {}, some = (q) => (q.matches && q.matches < s.matches ? `, in the ${int(q.matches)} matches checked for it` : "");
+  const t = s.totals || {}, a = countedIn(s, "attempts"), p = countedIn(s, "passes"), d = countedIn(s, "dead"), id = s.identity || {}, some = (q) => (q.matches && q.matches < s.matches ? `, in the ${int(q.matches)} matches checked for it` : "");
   return `<ul class="sn-small">
       <li>${int((s.levels || {}).qm || 0)} qualification and ${int((s.levels || {}).playoff || 0)} playoff matches.</li>
-      ${Number.isFinite(t.distance_m) ? `<li>${int(t.distance_m / MILE_M)} miles driven, all robots together.</li>` : ""}
+      <li>About ${int(t.robot_fuel_est)} of the fuel was scored by robots, an estimate. The alliances' counts, as read from the video, add up to ${int(t.score_bar_fuel)}.</li>
+      ${a && a.robots ? `<li>About ${int(a.n / a.robots)} scoring attempts per robot per match, in or not, where they were counted${a.few ? `; for ${int(a.few)} of ${int(a.robots)} robots too little was seen, so it is more` : ""}.</li>` : t.hub_launches ? `<li>${int(t.hub_launches)} scoring attempts were seen. Many more were not.</li>` : ""}
+      ${p ? `<li>${int(p.n)} passes to a robot's own zone, undercounted for now${some(p)}.</li>` : ""}
       ${d ? `<li>Dead time of about ${int(d.s / Math.max(1, d.robots))}\u00a0s per robot per match${some(d)}.</li>` : ""}
       <li>${int(id.software)} of ${int((id.software || 0) + (id.hand || 0))} team names were worked out by software; ${int(id.flagged)} of them are on alliances flagged for a check.</li>
     </ul>`;

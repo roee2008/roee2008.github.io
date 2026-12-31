@@ -16,6 +16,7 @@ export const REPO = "https://github.com/jonathannorris/frc-vision-scout";
 export const PAGES_ABOUT = [
   ["https://claude.ai/artifact/UjrL9TJNk6RH7gGhd6r3hW", "How it works", "every step from video to numbers"],
   ["https://claude.ai/artifact/Fa1xqieDjpE6CW8d6sepD9", "Tracking on real video", "the data on match video"],
+  ["https://claude.ai/artifact/AghFgbcMYTcJBcuiqyyt3w", "The 3D replay", "what in it is simulated"],
   ["https://claude.ai/artifact/74RF6hZog1WG9kdNo87tiM", "Simulated matches", "made to test the software"],
   [`${REPO}/blob/main/hosting/README.md`, "Hosting", "how the site runs on Cloudflare"],
 ];
@@ -41,12 +42,12 @@ awk '{print $2}' SHA256SUMS | while read f; do curl -C - -O "$BASE/$f"; done
 // a whole event (43.4 minutes, so 31 s a match) while other steps ran beside them. Mac mini: 2026vtbur_qm1 to qm6, one match at a time (340 s a match). Which way
 // the robots face comes out of the first step's pass on the PC and is a pass of its own on the Mac (18 s): counted in the first step for both.
 export const STEPS = [
-  ["Find the robots in the video", "Graphics card", 27, 235],
-  ["Read the clock and score off the score bar", "Processor", 16, 33],
+  ["Find the robots and fuel in the video", "Graphics card", 27, 235],
+  ["Read the clock, score and fuel off the score bar", "Processor", 16, 33],
   ["Read the bumper numbers", "Graphics card", 3, 3],
   ["Compare each robot with photos of its team's robot", "Graphics card", 8, 75],
   ["Follow each robot across the field", "Processor", 10, 9],
-  ["Work out totals and write the files", "Processor", 14, 10],
+  ["Work out fuel and totals, and write the files", "Processor", 14, 10],
 ];
 // Whole events on the home PC: [event, what its broadcast shows, matches, minutes, seconds a match]
 export const EVENT_TIMES = [
@@ -64,22 +65,29 @@ export const ACCURACY = [
   ["Time robots were detected", "97%", "97%"],
   ["Right team number shown", "98%", "98%"],
   ["No team number shown", "2%", "2%"],
+  ["Average error in a robot's fuel", "4 of 93", "5 of 113"],
+  ["True fuel inside the range we show", "52 of 54", "123 of 126"],
+  ["Scoring attempts found, with the right robot", "94%", "91%"],
   ["Distance driven, measured too short by", "7%", "7%"],
 ];
 export const ACCURACY_SAYS = {
-  how: "We drew matches on a computer, so we know exactly where every robot was. Then we ran our software on the video. This is how it did on nine simulated matches it had never seen:",
+  how: "We drew matches on a computer, so we know exactly where every robot was and what it scored. Then we ran our software on the video. This is how it did on nine simulated matches it had never seen:",
   found: [
     ["Position", "Typically off by about 6 inches, and within 1 foot 91% of the time. Robots were detected 97% of the time."],
     ["Team numbers", "The right number was shown 98% of the time, and no number 2% of the time. In these nine matches it never showed a wrong one."],
+    ["Fuel per robot", "Off by 4 on average, with about 93 scored per robot. The true number was inside the range we show for 52 of 54 robots."],
+    ["Scoring attempts", "It found 94 of 100 and gave them to the right robot. About 1 in 20 of the attempts it listed had not happened."],
   ],
   real: ["Expect real matches to be less accurate.", "More robots are hidden: in our data for the same nine matches as really played, robots were detected 92% of the time. In an earlier check on real video, with older software, the typical position error was 0.9 ft. Real bumper numbers are harder to read, so the software relies much more on how a robot looks, and this test hardly checks that."],
-  notes: ["The other 12 matches were partly used while building the software.", "In two of the nine the camera position had to be set by hand.", "Measured on December 28, 2026."],
+  notes: ["The other 12 matches were partly used while building the software.", "Scoring attempts are from 8 of the 9 unseen matches and 20 of all 21. One unseen match has a single camera, so its attempts are not counted.", "In two of the nine the camera position had to be set by hand.", "Measured on December 28, 2026."],
 };
 export const THEN_NOW = [
   ["Read the bumper numbers", 81, 1.2],
-  ["Find the robots", 48, 31],
+  ["Find the robots and fuel", 48, 31],
   ["Check the video and read the score bar", 22, 9],
+  ["Work out the fuel", 17, 6.5],
   ["Follow each robot", 14, 9],
+  ["Find scoring attempts", 8.4, 2.3],
   ["Compare robots with team photos", 7, 6],
   ["Make the pictures and files", 4, 4.5],
 ];
@@ -93,11 +101,18 @@ export const ROBOT_COLUMNS = [
   ["match", "Match", (r) => r.label],
   ["team", "Team number", (r) => r.team],
   ["alliance", "red or blue", (r) => allianceOf(r.slot)],
+  ["fuel", "Fuel it scored, estimated", (r) => n(r.f.fuel)],
+  ["fuel_low", "Low end of that estimate", (r) => n(r.f.fuel_lo)],
+  ["fuel_high", "High end of that estimate", (r) => n(r.f.fuel_hi)],
+  ["fuel_auto", "Of the fuel, how much in autonomous", (r) => n(r.f.auto)],
+  ["fuel_grade", "How narrow the range is: A is the narrowest, D the widest", (r) => r.f.grade || ""],
+  ["attempts", "Scoring attempts, in or not. Empty where they are not counted yet, or where too few were seen", (r) => (r.f.att_few ? "" : n(r.f.att))],
+  ["attempts_low", "Low end of the attempts", (r) => (r.f.att_few ? "" : n(r.f.att_lo))],
+  ["attempts_high", "High end of the attempts", (r) => (r.f.att_few ? "" : n(r.f.att_hi))],
   ["distance_ft", "Distance driven, in feet", (r) => ft(r.f.dist_m, 0)],
-  ["top_speed_ft_s", "Speed it stayed under for 95% of the match, in feet per second", (r) => ft(r.f.spd_p95)],
   ["defence_s", "Seconds of close defence", (r) => n(r.f.def_s, 1)],
   ["defended_s", "Seconds it was defended itself", (r) => n(r.f.defd_s, 1)],
-  ["stopped_s", "Seconds standing still", (r) => n(r.f.dead_s, 1)],
+  ["alliance_fuel", "Its alliance's fuel, read from the video", (r) => n(r.bar)],
   ["alliance_score", "Its alliance's official score. Empty where the match was played twice: the video is of the first play, the score of the second", (r) => n(r.score)],
   ["opponent_score", "The other alliance's official score, or empty in the same way", (r) => n(r.against)],
   ["match_key", "Match, by its Blue Alliance key; this site's files have the same name", (r) => r.id],
@@ -108,11 +123,16 @@ export const TEAM_COLUMNS = [
   ["team", "Team number", (r) => r.team],
   ["name", "Team name", (r) => r.name],
   ["matches", "Matches tracked. Everything after this is an average per match", (r) => r.s.n],
+  ["fuel", "Fuel it scored, estimated", (r) => n(r.s.fuel, 1)],
+  ["fuel_low", "Low end of that estimate", (r) => n(r.s.fuel_lo, 1)],
+  ["fuel_high", "High end of that estimate", (r) => n(r.s.fuel_hi, 1)],
+  ["fuel_auto", "Of the fuel, how much in autonomous", (r) => n(r.s.auto, 1)],
+  ["attempts", "Scoring attempts, in or not", (r) => n(r.s.att, 1)],
+  ["attempts_matches", "How many matches the attempts were counted in", (r) => n(r.s.att_n)],
   ["distance_ft", "Distance driven, in feet", (r) => ft(r.s.dist_m, 0)],
   ["top_speed_ft_s", "Speed it stayed under for 95% of a typical match, in feet per second", (r) => ft(r.s.spd_p95)],
   ["defence_s", "Seconds of close defence", (r) => n(r.s.def_s, 1)],
   ["defended_s", "Seconds it was defended itself", (r) => n(r.s.defd_s, 1)],
-  ["stopped_s", "Seconds standing still", (r) => n(r.s.dead_s, 1)],
   ["own_zone", "Share of the match in its own zone, 0 to 1", (r) => share(r.s.z_own)],
   ["middle", "Share in the middle, bumps and trenches included", (r) => share(r.s.z_mid, r.s.z_bump)],
   ["opponents_zone", "Share in the opponents' zone", (r) => share(r.s.z_opp)],
@@ -185,13 +205,14 @@ export function positionRows(meta, fr) {
 export const FILES = [
   ["index.json", "Every match and event on the site, with the version of each match (<code>exported_at</code>). Start here.", "index.json", "60 seconds", "1 hour"],
   ["season.json", "Averages of every team, by event and over the season.", "season.json", "5 minutes", "1 day"],
-  ["season_matches.json", "Every robot in every match: distance, speed, defence, stopped time and more.", "season_matches.json", "5 minutes", "1 day"],
+  ["season_matches.json", "Every robot in every match: fuel, attempts, distance and more.", "season_matches.json", "5 minutes", "1 day"],
   ["{match}/meta.json", "One match: teams, times, official result and totals.", "2026onnob_sf7m1/meta.json", "5 minutes", "1 day"],
   ["{match}/frames.json", "One match: every robot's position in every video frame. About 2 MB.", "2026onnob_sf7m1/frames.json", "5 minutes", "1 day"],
   ["tba/{event}.json", "One event: teams, schedule, scores and rankings from The Blue Alliance, as we last read them.", "tba/2026onnob.json", "5 minutes", "1 day"],
   ["downloads/index.json", "The list of ZIPs, one per event, with their versions.", "downloads/index.json", "5 minutes", "1 day"],
   ["downloads/{event}.zip", "Every match of one event. About 35 MB.", "downloads/2026onnob.zip", "5 minutes", "1 day"],
   ["field.json", "The field's size, zones and structures.", "field.json", "1 day", "30 days"],
+  ["replay3d/team_types.json", "How tall each team's robot is, for the 3D view.", "replay3d/team_types.json", "1 day", "30 days"],
   ["queue.json", "The events that are not processed yet, new every hour.", "queue.json", "5 minutes", "1 hour"],
 ];
 export const FILES_SAY = [
@@ -332,7 +353,7 @@ export class DataView {
       ${columns("What the columns are: positions", POSITION_COLUMNS)}
       <details class="dt-cols"><summary>What is in the JSON files</summary><dl>
         <div><dt>meta.json</dt><dd>The match on one page: teams (<code>robots</code>), when each part starts (<code>events</code>), the official result (<code>tba</code>) and the totals per robot and per period (<code>tables</code>).</dd></div>
-        <div><dt>frames.json</dt><dd>What changes during the match. <code>tracks</code>: each robot's position on the field (<code>x</code>, <code>y</code>), its box in the video (<code>b0</code> to <code>b3</code>) and its speed (<code>sp</code>), one value per video frame from <code>tracks_f0</code> on. <code>overlay</code>: the score bar.</dd></div>
+        <div><dt>frames.json</dt><dd>What changes during the match. <code>tracks</code>: each robot's position on the field (<code>x</code>, <code>y</code>), its box in the video (<code>b0</code> to <code>b3</code>) and its speed (<code>sp</code>), one value per video frame from <code>tracks_f0</code> on. <code>overlay</code>: the score bar. <code>fuel</code>: each robot's fuel so far.</dd></div>
         <div><dt>Units</dt><dd>Metres and metres per second. The spreadsheets are in feet.</dd></div>
         <div><dt>field.json</dt><dd>The field's size, zones and structures, in the same metres. <a href="${dataUrl("field.json")}" download="field.json">Download</a></dd></div>
       </dl></details>
@@ -379,9 +400,10 @@ export class DataView {
 
       ${title("Before you use it")}
       <ul class="dt-notes">
-        <li>Software makes these numbers from the match broadcasts.</li>
+        <li>Software makes these numbers from the match broadcasts. Fuel per robot is an estimate, so use the low and high with it.</li>
         <li>In real matches some team numbers are wrong. Most were read by software, not by a person. <a href="#how-accurate-is-it">What we measured on simulated matches</a></li>
         <li>The numbers change: matches are being processed again with better software, event by event.</li>
+        <li>Passes are not counted for each robot at present, so the spreadsheets have none.</li>
         <li>Official scores and team names come from <a href="https://www.thebluealliance.com/" target="_blank" rel="noopener">The Blue Alliance</a>.</li>
       </ul>
     </div>`;
@@ -406,7 +428,7 @@ export class DataView {
   sheets() {
     const ek = $("dtEvent").value, tag = ek || "2026-season", robots = robotRows(this.app.index, this.figs, ek), teams = teamRows(this.season, ek);
     const csv = [toCsv(...table(ROBOT_COLUMNS, robots)), teamsCsv(teams)], [a, b] = csv.map((t) => sizeOf(t.length));
-    $("dtSheets").innerHTML = item("Every robot in every match", `${int(robots.length)} rows, ${a}: distance, top speed, defence, stopped time and the score.`, `<button type="button" class="dt-get main" id="dtRobots" aria-label="Download every robot in every match, CSV">${get("CSV")}</button>`)
+    $("dtSheets").innerHTML = item("Every robot in every match", `${int(robots.length)} rows, ${a}: fuel with its range, scoring attempts, distance, defence and the score.`, `<button type="button" class="dt-get main" id="dtRobots" aria-label="Download every robot in every match, CSV">${get("CSV")}</button>`)
       + item("Team averages", `${plural(teams.length, "team")}, ${b}: the same numbers per match, and where on the field each team spends its time.`, `<button type="button" class="dt-get" id="dtTeams" aria-label="Download team averages, CSV">${get("CSV")}</button>`);
     $("dtRobots").onclick = () => save(`frc-vision-scout-robots-${tag}.csv`, csv[0]);
     $("dtTeams").onclick = () => save(teamsFile(ek), csv[1]);

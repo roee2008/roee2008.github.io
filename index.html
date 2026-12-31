@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FRC Vision Scout: open scouting data from FRC match videos</title>
-<meta name="description" content="Vision models and code watch broadcasts of FIRST Robotics Competition matches, find every robot, and trace where it drives across the field. The result is an open scouting dataset that anyone can use.">
+<meta name="description" content="Vision models and code watch broadcasts of FIRST Robotics Competition matches, find every robot, and trace where it drives and what it scores. The result is an open scouting dataset that anyone can use.">
 <meta name="theme-color" content="#121316">
 <script src="js/front-door.js"></script>
 <link rel="icon" href="img/landing/mark.svg" type="image/svg+xml">
@@ -61,7 +61,7 @@
   <!-- ============================================================ 1. what this is -->
   <section class="say wrap">
     <h1>We turn FRC match videos into open scouting data.</h1>
-    <p class="lead">Vision models and code find each robot in the broadcast and trace where it drives across the field. Anyone can use the data:
+    <p class="lead">Vision models and code find each robot in the broadcast, then trace where it drives and what it scores. Anyone can use the data:
       <b id="nMatches">13,612</b> matches and <b id="nTeams">3,341</b> teams so far. <a class="to-film" href="#film">Watch the video</a></p>
   </section>
 
@@ -74,7 +74,7 @@
     <div class="stage" id="stage">
       <div class="frame" id="frame">
         <video id="clip" muted playsinline loop preload="none" poster="img/landing/clip-first.jpg" width="924" height="440"
-          aria-label="Ten seconds of the broadcast of Playoff 7 at the North Bay event, 2026. The software has drawn a box around each robot, with its team number. Robot 610 drives in from midfield, crosses the red bump, and stops near its wall."></video>
+          aria-label="Ten seconds of the broadcast of Playoff 7 at the North Bay event, 2026. The software has drawn a box around each robot, with its team number. Robot 610 comes in from midfield full of fuel, drives over the red bump, stops near its wall and scores it in the red hub."></video>
         <svg class="marks" viewBox="416 100 924 440" preserveAspectRatio="none" aria-hidden="true" focusable="false">
 <!--bake:marks-->
           <rect class="other red" id="boxR1" x="1255" y="160" width="58" height="57"/>
@@ -95,10 +95,11 @@
         <span class="tag me" id="tagR3" aria-hidden="true" style="left:75.76%;top:52.36%">610</span>
 <!--/bake:tags-->
       </div>
+      <div class="sim" id="sim" aria-hidden="true" inert></div>
       <button class="toggle" id="toggle" type="button" aria-label="Play the ten seconds" hidden><span class="ico" aria-hidden="true"></span><span id="toggleText"></span></button>
     </div>
 
-    <p class="what" id="what"><span class="on" data-what="clip"><b>The broadcast.</b> The software boxes each robot and works out its team.</span></p>
+    <p class="what" id="what"><span class="on" data-what="clip"><b>The broadcast.</b> The software boxes each robot and works out its team.</span><span data-what="sim"><b>The same ten seconds, rebuilt in 3D.</b> The robots drive where the video saw them. The fuel is simulated.</span></p>
 
     <div class="log-head">
       <p id="logTitle">Robot <span class="tag me">610</span>, as the software writes it down</p>
@@ -132,15 +133,15 @@
 
     <table class="log" id="log" aria-labelledby="logTitle">
       <thead>
-        <tr><th scope="col">Clock</th><th scope="col">Position, ft</th><th scope="col">Speed</th></tr>
+        <tr><th scope="col">Clock</th><th scope="col">Position, ft</th><th scope="col">Speed</th><th scope="col">Red alliance fuel</th></tr>
       </thead>
       <tbody>
 <!--bake:rows-->
-          <tr data-f="0" class="now"><td>0:20</td><td>23.5, 20.9</td><td>8.4 <span class="u">ft/s</span></td></tr>
-          <tr data-f="60"><td>0:18</td><td>11.5, 17.7</td><td>2.5 <span class="u">ft/s</span></td></tr>
-          <tr data-f="120"><td>0:16</td><td>8.2, 15.9</td><td>1.6 <span class="u">ft/s</span></td></tr>
-          <tr data-f="180"><td>0:14</td><td>6.9, 12.9</td><td>1.4 <span class="u">ft/s</span></td></tr>
-          <tr data-f="240"><td>0:12</td><td>7.3, 17.8</td><td>2.6 <span class="u">ft/s</span></td></tr>
+          <tr data-f="0" class="now"><td>0:20</td><td>23.5, 20.9</td><td>8.4 <span class="u">ft/s</span></td><td>333 <span class="n">+1</span></td></tr>
+          <tr data-f="60"><td>0:18</td><td>11.5, 17.7</td><td>2.5 <span class="u">ft/s</span></td><td>334 <span class="n">+8</span></td></tr>
+          <tr data-f="120"><td>0:16</td><td>8.2, 15.9</td><td>1.6 <span class="u">ft/s</span></td><td>342 <span class="n">+19</span></td></tr>
+          <tr data-f="180"><td>0:14</td><td>6.9, 12.9</td><td>1.4 <span class="u">ft/s</span></td><td>361 <span class="n">+12</span></td></tr>
+          <tr data-f="240"><td>0:12</td><td>7.3, 17.8</td><td>2.6 <span class="u">ft/s</span></td><td>373 <span class="n">+6</span></td></tr>
 <!--/bake:rows-->
       </tbody>
     </table>
@@ -220,11 +221,29 @@
         </svg>
         <figcaption class="key"><span><i class="k-auto"></i>Autonomous</span><span><i class="k-tele"></i>Rest of the match</span><span><i class="k-est"></i>Estimated</span></figcaption>
       </figure>
+      <figure>
+        <h3>Scoring</h3>
+        <svg viewBox="-20 -20 1694 847" role="img" aria-label="Where robot 610 scored from: almost all from one arc in the red zone, near the wall on the near side, each with a line to the red hub.">
+          <use href="#field" x="-40" y="-40" width="1734" height="887"/>
+<!--bake:shotmap-->
+        <path class="fly" d="M349 715L463 404M349 715L463 404M349 717L463 404M351 717L463 404M353 719L463 404M353 719L463 404M354 719L463 404M354 720L463 404M354 720L463 404M354 720L463 404M354 720L463 404M355 720L463 404M355 721L463 404M355 721L463 404M354 721L463 404M352 722L463 404M352 722L463 404M351 722L463 404M351 722L463 404M351 721L463 404M352 721L463 404M355 720L463 404M355 720L463 404M360 722L463 404M360 722L463 404M360 722L463 404M358 724L463 404M360 725L463 404M361 725L463 404M362 725L463 404M362 725L463 404M362 725L463 404M362 725L463 404M363 725L463 404M277 614L463 404M246 625L463 404M236 628L463 404M216 633L463 404M211 635L463 404M206 634L463 404M190 623L463 404M186 620L463 404M166 604L463 404M165 603L463 404M148 591L463 404M142 589L463 404M132 587L463 404M129 586L463 404M126 582L463 404M120 578L463 404M117 576L463 404M110 572L463 404M105 569L463 404M102 567L463 404M100 565L463 404M92 561L463 404M92 561L463 404M93 562L463 404M92 555L463 404M83 544L463 404M45 358L463 404M43 277L463 404M43 261L463 404M43 258L463 404M44 250L463 404M45 246L463 404M45 245L463 404M50 250L463 404M54 253L463 404M52 258L463 404M51 256L463 404M52 249L463 404M78 181L463 404M96 97L463 404M96 97L463 404M103 156L463 404M148 593L463 404M145 592L463 404M145 592L463 404M119 575L463 404M117 564L463 404M248 659L463 404M246 658L463 404M241 653L463 404M229 644L463 404M229 644L463 404M216 635L463 404M56 507L463 404M55 479L463 404M52 468L463 404M52 469L463 404M51 477L463 404M51 483L463 404M54 498L463 404M86 555L463 404M111 571L463 404M130 582L463 404M146 586L463 404M170 576L463 404M187 558L463 404M211 459L463 404M209 465L463 404M315 607L463 404M315 607L463 404M301 611L463 404M297 611L463 404M297 611L463 404M288 613L463 404M288 613L463 404M284 616L463 404M280 618L463 404M278 620L463 404M276 621L463 404M275 622L463 404M276 622L463 404M276 622L463 404M276 622L463 404M276 622L463 404M274 625L463 404M273 626L463 404M264 643L463 404M261 646L463 404M246 648L463 404M246 648L463 404M212 637L463 404M234 557L463 404M233 557L463 404M233 558L463 404M233 558L463 404M233 558L463 404M233 558L463 404M233 557L463 404M235 555L463 404M231 554L463 404M229 554L463 404M146 540L463 404M121 541L463 404M118 552L463 404M110 554L463 404M100 553L463 404M91 550L463 404M103 566L463 404M104 567L463 404M117 574L463 404M129 581L463 404M137 585L463 404M151 592L463 404M161 595L463 404M196 626L463 404M233 653L463 404M233 653L463 404M254 667L463 404M295 693L463 404M295 693L463 404M300 696L463 404M300 696L463 404M352 540L463 404M352 540L463 404M339 541L463 404M333 540L463 404M326 538L463 404M326 538L463 404M313 534L463 404M311 533L463 404M306 530L463 404M293 524L463 404M284 520L463 404M282 518L463 404M272 513L463 404M264 508L463 404M264 508L463 404M256 503L463 404M253 500L463 404M250 492L463 404M250 491L463 404M235 414L463 404M235 414L463 404M234 410L463 404M233 405L463 404M230 398L463 404M225 392L463 404M218 388L463 404M205 405L463 404M204 407L463 404M203 425L463 404M202 460L463 404M216 514L463 404M217 568L463 404M217 568L463 404M215 587L463 404M215 591L463 404M234 633L463 404M259 660L463 404M294 688L463 404M207 617L463 404M196 618L463 404M192 620L463 404M192 620L463 404M192 620L463 404M193 620L463 404M194 619L463 404M194 619L463 404M194 619L463 404M194 619L463 404M193 619L463 404M193 619L463 404M193 619L463 404M193 618L463 404M193 618L463 404M193 618L463 404M194 618L463 404M194 618L463 404M195 617L463 404M195 617L463 404M195 617L463 404M195 616L463 404M195 616L463 404"/><path class="from" d="M349 715h.01M349 715h.01M349 717h.01M351 717h.01M353 719h.01M353 719h.01M354 719h.01M354 720h.01M354 720h.01M354 720h.01M354 720h.01M355 720h.01M355 721h.01M355 721h.01M354 721h.01M352 722h.01M352 722h.01M351 722h.01M351 722h.01M351 721h.01M352 721h.01M355 720h.01M355 720h.01M360 722h.01M360 722h.01M360 722h.01M358 724h.01M360 725h.01M361 725h.01M362 725h.01M362 725h.01M362 725h.01M362 725h.01M363 725h.01M277 614h.01M246 625h.01M236 628h.01M216 633h.01M211 635h.01M206 634h.01M190 623h.01M186 620h.01M166 604h.01M165 603h.01M148 591h.01M142 589h.01M132 587h.01M129 586h.01M126 582h.01M120 578h.01M117 576h.01M110 572h.01M105 569h.01M102 567h.01M100 565h.01M92 561h.01M92 561h.01M93 562h.01M92 555h.01M83 544h.01M45 358h.01M43 277h.01M43 261h.01M43 258h.01M44 250h.01M45 246h.01M45 245h.01M50 250h.01M54 253h.01M52 258h.01M51 256h.01M52 249h.01M78 181h.01M96 97h.01M96 97h.01M103 156h.01M148 593h.01M145 592h.01M145 592h.01M119 575h.01M117 564h.01M248 659h.01M246 658h.01M241 653h.01M229 644h.01M229 644h.01M216 635h.01M56 507h.01M55 479h.01M52 468h.01M52 469h.01M51 477h.01M51 483h.01M54 498h.01M86 555h.01M111 571h.01M130 582h.01M146 586h.01M170 576h.01M187 558h.01M211 459h.01M209 465h.01M315 607h.01M315 607h.01M301 611h.01M297 611h.01M297 611h.01M288 613h.01M288 613h.01M284 616h.01M280 618h.01M278 620h.01M276 621h.01M275 622h.01M276 622h.01M276 622h.01M276 622h.01M276 622h.01M274 625h.01M273 626h.01M264 643h.01M261 646h.01M246 648h.01M246 648h.01M212 637h.01M234 557h.01M233 557h.01M233 558h.01M233 558h.01M233 558h.01M233 558h.01M233 557h.01M235 555h.01M231 554h.01M229 554h.01M146 540h.01M121 541h.01M118 552h.01M110 554h.01M100 553h.01M91 550h.01M103 566h.01M104 567h.01M117 574h.01M129 581h.01M137 585h.01M151 592h.01M161 595h.01M196 626h.01M233 653h.01M233 653h.01M254 667h.01M295 693h.01M295 693h.01M300 696h.01M300 696h.01M352 540h.01M352 540h.01M339 541h.01M333 540h.01M326 538h.01M326 538h.01M313 534h.01M311 533h.01M306 530h.01M293 524h.01M284 520h.01M282 518h.01M272 513h.01M264 508h.01M264 508h.01M256 503h.01M253 500h.01M250 492h.01M250 491h.01M235 414h.01M235 414h.01M234 410h.01M233 405h.01M230 398h.01M225 392h.01M218 388h.01M205 405h.01M204 407h.01M203 425h.01M202 460h.01M216 514h.01M217 568h.01M217 568h.01M215 587h.01M215 591h.01M234 633h.01M259 660h.01M294 688h.01M207 617h.01M196 618h.01M192 620h.01M192 620h.01M192 620h.01M193 620h.01M194 619h.01M194 619h.01M194 619h.01M194 619h.01M193 619h.01M193 619h.01M193 619h.01M193 618h.01M193 618h.01M193 618h.01M194 618h.01M194 618h.01M195 617h.01M195 617h.01M195 617h.01M195 616h.01M195 616h.01"/>
+<!--/bake:shotmap-->
+        </svg>
+      </figure>
+      <figure>
+        <h3>Passing <small>many missed</small></h3>
+        <svg viewBox="-20 -20 1694 847" role="img" aria-label="Where robot 610 passed from: mostly the blue zone on the right, and a few times the middle of the field, each pass with a line to where it came down, toward the middle of the field.">
+          <use href="#field" x="-40" y="-40" width="1734" height="887"/>
+<!--bake:passmap-->
+        <path class="fly" d="M685 643L151 797M1387 690L1073 728M1383 687L1357 481M1465 601L900 658M1435 594L1257 399M1482 558L1123 391M1541 518L1293 290M1537 491L913 564M1579 505L949 578M1565 517L927 573M1576 511L1241 365M1613 524L1199 611M1610 486L852 655M1259 724L814 673M1588 499L933 643M1420 407L1300 454M1542 601L734 638M1492 725L828 797M1252 516L476 797M1452 571L720 756M1486 551L873 628M1551 682L926 761M824 635L10 797"/><path class="from" d="M685 643h.01M1387 690h.01M1383 687h.01M1465 601h.01M1435 594h.01M1482 558h.01M1541 518h.01M1537 491h.01M1579 505h.01M1565 517h.01M1576 511h.01M1613 524h.01M1610 486h.01M1259 724h.01M1588 499h.01M1420 407h.01M1542 601h.01M1492 725h.01M1252 516h.01M1452 571h.01M1486 551h.01M1551 682h.01M824 635h.01"/>
+<!--/bake:passmap-->
+        </svg>
+      </figure>
     </div>
 
     <div class="facts">
 <!--bake:facts-->
-      <dl class="group"><div class="fact"><dt>Distance, and top speed</dt><dd>652 <span class="u">ft</span>&ensp;10.6 <span class="u">ft/s</span></dd></div><div class="fact wide"><dt>Time in each part of the field</dt><dd><span class="zbar" aria-hidden="true"><span class="z z-own" style="flex-grow:86.1"></span><span class="z z-mid" style="flex-grow:42.1"></span><span class="z z-opp" style="flex-grow:39.0"></span></span><ul class="zkey"><li><span class="z z-own"></span>Own zone <b>86 s</b></li><li><span class="z z-mid"></span>Middle <b>42 s</b></li><li><span class="z z-opp"></span>Opponent's <b>39 s</b></li></ul></dd></div></dl>
+      <dl class="group"><div class="fact fuel"><dt>Fuel scored, an estimate</dt><dd>217 <span class="u">188 to 246</span></dd></div><div class="fact wide bar"><dd><svg class="range" viewBox="0 0 429 12" preserveAspectRatio="none" role="img" aria-label="The estimate of 217 fuel and its range, 188 to 246, drawn against the 429 scored by the whole red alliance."><path class="r-track" d="M0 6H429"/><path class="r-span" d="M188 6H246"/><path class="r-est" d="M217 0V12"/></svg><span class="ends"><span>0</span><span>429 scored by the whole red alliance</span></span></dd></div><div class="fact fuel"><dt>Of it, in autonomous</dt><dd>38 <span class="u">29 to 47</span></dd></div><div class="fact fuel"><dt>Scoring attempts, an estimate</dt><dd>225 <span class="u">188 to 290</span></dd></div><div class="fact"><dt>Distance, and top speed</dt><dd>652 <span class="u">ft</span>&ensp;10.6 <span class="u">ft/s</span></dd></div><div class="fact wide"><dt>Time in each part of the field</dt><dd><span class="zbar" aria-hidden="true"><span class="z z-own" style="flex-grow:86.1"></span><span class="z z-mid" style="flex-grow:42.1"></span><span class="z z-opp" style="flex-grow:39.0"></span></span><ul class="zkey"><li><span class="z z-own"></span>Own zone <b>86 s</b></li><li><span class="z z-mid"></span>Middle <b>42 s</b></li><li><span class="z z-opp"></span>Opponent's <b>39 s</b></li></ul></dd></div></dl>
 <!--/bake:facts-->
       <a class="go" href="/team/610">See all of 610's matches</a>
     </div>
@@ -236,16 +255,17 @@
       <h2>How it works</h2>
       <p><b>Three vision models do the looking.</b> One finds the robots. Two work out each one's team: one reads the number
         on its bumper, the other compares how it looks with photos of that team's robot.</p>
-      <p><b>Code does the rest.</b> It follows each robot across the field, tracks zones and close defence, and reads
-        the clock and score off the score bar.</p>
+      <p><b>Code does the rest.</b> It follows each robot across the field, works out which robot scored the fuel, and reads
+        clock, score and fuel off the score bar.</p>
+      <p><b>A simulation adds the fuel.</b> Each match is rebuilt in 3D from the data. Nobody can track hundreds of pieces of fuel, so how each one flies and rolls is worked out to fit the score.</p>
       <!-- 27 Dec 2026, home PC: the 85 matches of 2026vtbur in 43.4 minutes, field camera only (the Data page's "How long a match takes" has the steps).
            54 s: the 78 matches of 2026onwat in 70 minutes, with both alliance cameras. -->
       <p><b>It is quicker than the match.</b> Our PC, with one AMD Radeon RX 9070 XT graphics card, takes 31 to 54 seconds per match. <a href="/data#how-long-a-match-takes">How long each step takes</a></p>
     </div>
     <dl class="trust">
-      <div><dt>Measured</dt><dd>Where each robot is, typically within about a foot. Each alliance's score and match clock.</dd></div>
-      <div><dt>Estimated</dt><dd>Position while a robot is hidden from the camera.</dd></div>
-      <div><dt>Not perfect</dt><dd>Some team numbers are wrong, and robots behind field structures can be hidden.</dd></div>
+      <div><dt>Measured</dt><dd>Where each robot is, typically within about a foot. Each alliance's fuel and score.</dd></div>
+      <div><dt>Estimated</dt><dd>Fuel per robot, always with a low and a high. Position while a robot is hidden.</dd></div>
+      <div><dt>Not perfect</dt><dd>Some scoring is missed, some team numbers are wrong.</dd></div>
       <div><dt>Open</dt><dd>All of it is free to use. <a href="/data">Download the data</a></dd></div>
     </dl>
   </section>
